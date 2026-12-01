@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TaiLauncher.App/TaiLauncher.App.csproj" />
+    <Project Path="src/TaiLauncher.Cli/TaiLauncher.Cli.csproj" />
+    <Project Path="src/TaiLauncher.Core/TaiLauncher.Core.csproj" />
+  </Folder>
+</Solution>

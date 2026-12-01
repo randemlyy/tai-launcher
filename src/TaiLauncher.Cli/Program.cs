@@ -1,0 +1,31 @@
+﻿using TaiLauncher.Core;
+
+var paths = new LauncherPaths();
+var javaPath = JavaProbe.Find();
+var launcher = new GameLauncher(paths, javaPath);
+
+switch (args.FirstOrDefault())
+{
+    case "versions":
+        foreach (var v in await launcher.GetVersionsAsync())
+        {
+            Console.WriteLine($"{v.Type, -10} ({v.Name})");
+        }
+        break;
+
+    case "launch":
+        var version = args.ElementAtOrDefault(1) ?? "1.21.4";
+        var username = args.ElementAtOrDefault(2) ?? "Steve";
+        Console.WriteLine($"Data: {paths.Root}");
+        Console.WriteLine($"Java: {javaPath ?? "auto-detect"}");
+        var code = await launcher.LaunchAsync(version, username);
+        Console.WriteLine($"Exit code: {code}");
+        break;
+    
+    default:
+        Console.WriteLine("Usage: TaiLauncher.Cli <command> [args]");
+        Console.WriteLine("Commands:");
+        Console.WriteLine("  versions");
+        Console.WriteLine("  launch <version> <username>");
+        break;
+}
