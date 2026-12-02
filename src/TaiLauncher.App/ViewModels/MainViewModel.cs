@@ -50,6 +50,9 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsLogVisible { get; set; }
 
+    [ObservableProperty]
+    public partial bool ConfirmDelete { get; set; }
+
     [RelayCommand]
     private void ToggleLog() => IsLogVisible = !IsLogVisible;
 
@@ -102,6 +105,8 @@ public partial class MainViewModel : ViewModelBase
 
         if (_attached is not null)
             _attached.PropertyChanged += OnInstanceEdited;
+        
+        ConfirmDelete = false;
     }
     
     private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
@@ -167,13 +172,76 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void New()
+    {
+        var instance = new Instance
+        {
+            Name = NextName(),
+            Version = SelectedInstance?.Version ?? "1.21.4",
+            RamMb = SelectedInstance?.RamMb ?? 4096,
+        };
+
+        _store.Save(instance);
+        Instances.Add(instance);
+        SelectedInstance = instance;
+    }
+
+    [RelayCommand]
+    private void Duplicate()
+    {
+        if (SelectedInstance is null) return;
+
+        var source = SelectedInstance;
+        var copy = new Instance
+        {
+            Name = source.Name + " copy",
+            Version = source.Version,
+            RamMb = source.RamMb,
+            JavaPath = source.JavaPath,
+        };
+
+        _store.Save(copy);
+        Instances.Add(copy);
+        SelectedInstance = copy;
+    }
+
+    [RelayCommand]
+    private void Delete()
+    {
+        if (SelectedInstance is null) return;
+
+        if (!ConfirmDelete)
+        {
+            ConfirmDelete = true;
+            return;
+        }
+
+        var instance = SelectedInstance;
+        _store.Delete(instance);
+        Instances.Remove(instance);
+        SelectedInstance = Instances.FirstOrDefault();
+        ConfirmDelete = false;
+    }
+
+    private string NextName()
+    {
+        var number = 1;
+        while (Instances.Any(i => i.Name == $"New instance {number}"))
+            number++;
+        
+        return $"New instance {number}";
+    }
+
+    [RelayCommand]
     private void OpenFolder()
     {
-        Directory.CreateDirectory(_paths.Root);
+        var dir = SelectedInstance is null ? _paths.Root : Path.Combine(_paths.Instances, SelectedInstance.Id);
+
+        Directory.CreateDirectory(dir);
 
         Process.Start(new ProcessStartInfo
         {
-            FileName = _paths.Root,
+            FileName = dir,
             UseShellExecute = true
         });
     }

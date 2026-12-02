@@ -58,4 +58,11 @@ public sealed class InstanceStore
 
         File.WriteAllText(Path.Combine(dir, "instance.json"), json);
     }
+
+    public void Delete(Instance instance)
+    {
+        var dir = Path.Combine(_paths.Instances, instance.Id);
+        if (Directory.Exists(dir))
+            Directory.Delete(dir, recursive: true);
+    }
 }

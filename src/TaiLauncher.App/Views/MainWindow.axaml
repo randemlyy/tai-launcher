@@ -30,12 +30,19 @@
     <Grid ColumnDefinitions="212,1,*">
 
         <DockPanel Grid.Column="0">
-            <TextBlock DockPanel.Dock="Top"
-                       Text="Instances"
-                       Margin="20,20,16,10"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       Foreground="#8b909a" />
+            <Grid DockPanel.Dock="Top" Margin="12,16,8,8" ColumnDefinitions="*,Auto">
+                <TextBlock Text="Instances"
+                           Margin="8,0,0,0"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="#8b909a" />
+                <Button Grid.Column="1"
+                        Content="New"
+                        Command="{Binding NewCommand}"
+                        Padding="8,3"
+                        FontSize="11" />
+            </Grid>
             
             <ListBox ItemsSource="{Binding Instances}"
                      SelectedItem="{Binding SelectedInstance}"
@@ -95,16 +102,28 @@
                         <TextBox Text="{Binding Username}" />
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Play"
-                                Classes="accent"
-                                Command="{Binding PlayCommand}"
-                                IsEnabled="{Binding !IsBusy}"
-                                MinWidth="88" />
-                        <Button Content="Cancel"
-                                Command="{Binding CancelCommand}"
-                                IsEnabled="{Binding IsBusy}" />
-                        <Button Content="Open folder" Command="{Binding OpenFolderCommand}" />
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Play"
+                                    Classes="accent"
+                                    Command="{Binding PlayCommand}"
+                                    IsEnabled="{Binding !IsBusy}"
+                                    MinWidth="88" />
+                            <Button Content="Cancel"
+                                    Command="{Binding CancelCommand}"
+                                    IsEnabled="{Binding IsBusy}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Open folder" Command="{Binding OpenFolderCommand}" />
+                            <Button Content="Duplicate" Command="{Binding DuplicateCommand}" />
+                            <Button Content="Delete"
+                                    Command="{Binding DeleteCommand}"
+                                    IsVisible="{Binding !ConfirmDelete}" />
+                            <Button Content="Confirm delete"
+                                    Command="{Binding DeleteCommand}"
+                                    IsVisible="{Binding ConfirmDelete}" />
+                        </StackPanel>
                     </StackPanel>
 
                     <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" Height="3" IsVisible="{Binding IsBusy}" />
