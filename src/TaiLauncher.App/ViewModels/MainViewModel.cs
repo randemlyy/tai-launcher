@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -20,9 +21,13 @@ public partial class MainViewModel : ViewModelBase
     private readonly InstanceStore _store;
     private readonly GameLauncher _launcher;
     private readonly StringBuilder _log = new();
+
+    private Instance? _attached;
     private CancellationTokenSource? _cts;
 
     public ObservableCollection<Instance> Instances { get; } = new();
+
+    public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
     [ObservableProperty]
     public partial Instance? SelectedInstance { get; set; }
@@ -86,6 +91,23 @@ public partial class MainViewModel : ViewModelBase
                 }
             });
         
+    }
+
+    partial void OnSelectedInstanceChanged(Instance? value)
+    {
+        if (_attached is not null)
+            _attached.PropertyChanged -= OnInstanceEdited;
+        
+        _attached = value;
+
+        if (_attached is not null)
+            _attached.PropertyChanged += OnInstanceEdited;
+    }
+    
+    private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is Instance instance)
+            _store.Save(instance);
     }
 
     [RelayCommand]

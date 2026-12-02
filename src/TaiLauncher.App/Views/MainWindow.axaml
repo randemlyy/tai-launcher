@@ -64,6 +64,32 @@
                         <TextBlock Text="{Binding Status}" FontSize="11" Foreground="#8b909a" />
                     </StackPanel>
 
+                    <StackPanel Spacing="14" Width="300" HorizontalAlignment="Left">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Name" Classes="field" />
+                            <TextBox Text="{Binding SelectedInstance.Name}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Minecraft version" Classes="field" />
+                            <TextBox Text="{Binding SelectedInstance.Version}" PlaceholderText="1.21.4" />
+                        </StackPanel>
+                        
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Memory (MB)" Classes="field" />
+                            <ComboBox ItemsSource="{Binding RamOptions}"
+                                    SelectedItem="{Binding SelectedInstance.RamMb}"
+                                    HorizontalAlignment="Stretch" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Java path" Classes="field" />
+                            <TextBox Text="{Binding SelectedInstance.JavaPath}"
+                                    PlaceholderText="Detect automatically" />
+                        </StackPanel>
+
+                    </StackPanel>
+
                     <StackPanel Spacing="6" Width="300" HorizontalAlignment="Left">
                         <TextBlock Text="Player name" Classes="field" />
                         <TextBox Text="{Binding Username}" />

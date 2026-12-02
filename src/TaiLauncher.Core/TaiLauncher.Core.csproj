@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="CmlLib.Core" Version="4.1.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
 </Project>
