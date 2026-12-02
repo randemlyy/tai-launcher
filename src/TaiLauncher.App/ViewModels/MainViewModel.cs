@@ -42,6 +42,12 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string LogText { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial bool IsLogVisible { get; set; }
+
+    [RelayCommand]
+    private void ToggleLog() => IsLogVisible = !IsLogVisible;
+
     public MainViewModel() : this(new LauncherPaths())
     {
         
