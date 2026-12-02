@@ -1,9 +1,164 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using TaiLauncher.Core;
 
 namespace TaiLauncher.App.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
+    private readonly LauncherPaths _paths;
+    private readonly InstanceStore _store;
+    private readonly GameLauncher _launcher;
+    private readonly StringBuilder _log = new();
+    private CancellationTokenSource? _cts;
+
+    public ObservableCollection<Instance> Instances { get; } = new();
+
     [ObservableProperty]
-    public partial string Greeting { get; set; } = "Welcome to Avalonia!";
+    public partial Instance? SelectedInstance { get; set; }
+
+    [ObservableProperty]
+    public partial string Username { get; set; } = "Steve";
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Ready";
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial double ProgressPercent { get; set; }
+
+    [ObservableProperty]
+    public partial string LogText { get; set; } = string.Empty;
+
+    public MainViewModel() : this(new LauncherPaths())
+    {
+        
+    }
+
+    public MainViewModel(LauncherPaths paths)
+    {
+        _paths = paths;
+        _store = new InstanceStore(paths);
+        _launcher = new GameLauncher(paths, JavaProbe.Find());
+
+        foreach (var instance in _store.LoadAll())
+        {
+            Instances.Add(instance);
+        }
+
+        SelectedInstance = Instances.FirstOrDefault();
+
+        _launcher.LogReceived += line =>
+            Dispatcher.UIThread.Post(() => AppendLog(line));
+
+        _launcher.ProgressChanged += progress =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                ProgressPercent = progress.Percent;
+
+                if (progress.BytesTotal > 0)
+                {
+                    var done = progress.BytesDone / 1_000_000.0;
+                    var total = progress.BytesTotal / 1_000_000.0;
+                    Status = $"Downloading: {done:0.0} MB / {total:0.0} MB";
+                }
+                else
+                {
+                    Status = "Checking files...";
+                }
+            });
+        
+    }
+
+    [RelayCommand]
+    private async Task Play()
+    {
+        if (SelectedInstance is null || IsBusy)
+            return;
+        
+        if (!Regex.IsMatch(Username, "^[A-Za-z0-9_]{3,16}$"))
+        {
+            Status = "Name must be 3-16 characters long and contain only letters, numbers, and underscores.";
+            return;
+        }
+
+        IsBusy = true;
+        ProgressPercent = 0;
+        _log.Clear();
+        LogText = string.Empty;
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            Status = "Checking files...";
+
+            var exitCode = await _launcher.LaunchAsync(
+                SelectedInstance.Version,
+                Username.Trim(),
+                SelectedInstance.RamMb,
+                _cts.Token
+            );
+
+            Status = exitCode == 0 ? "Game exited successfully." : $"Game exited with code {exitCode}.";
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not start the game";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressPercent = 0;
+            _cts.Dispose();
+            _cts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void Cancel()
+    {
+        _cts?.Cancel();
+        _launcher.KillRunningGame();
+    }
+
+    [RelayCommand]
+    private void OpenFolder()
+    {
+        Directory.CreateDirectory(_paths.Root);
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = _paths.Root,
+            UseShellExecute = true
+        });
+    }
+
+    private void AppendLog(string line)
+    {
+        _log.AppendLine(line);
+
+        if (_log.Length > 60_000)
+        {
+            _log.Remove(0, _log.Length - 40_000);
+        }
+
+        LogText = _log.ToString();
+    }
 }

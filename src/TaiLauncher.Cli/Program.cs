@@ -3,6 +3,8 @@
 var paths = new LauncherPaths();
 var javaPath = JavaProbe.Find();
 var launcher = new GameLauncher(paths, javaPath);
+launcher.LogReceived += Console.WriteLine;
+launcher.ProgressChanged += p => Console.WriteLine($"Progress: {p.FilesDone}/{p.FilesTotal} files, {p.BytesDone}/{p.BytesTotal} bytes");
 
 switch (args.FirstOrDefault())
 {
