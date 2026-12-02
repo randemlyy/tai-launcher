@@ -26,6 +26,7 @@ public partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? _cts;
 
     public ObservableCollection<Instance> Instances { get; } = new();
+    public ObservableCollection<string> Versions { get; } = new();
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
@@ -94,6 +95,28 @@ public partial class MainViewModel : ViewModelBase
                 }
             });
         
+        _ = LoadVersionsAsync();
+    }
+
+
+    private async Task LoadVersionsAsync()
+    {
+        try
+        {
+            var versions = await _launcher.GetReleaseVersionsAsync();
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                Versions.Clear();
+
+                foreach (var version in versions)
+                    Versions.Add(version);
+            });
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Could not load the version list: " + ex.Message);
+        }
     }
 
     partial void OnSelectedInstanceChanged(Instance? value)
@@ -137,9 +160,12 @@ public partial class MainViewModel : ViewModelBase
         {
             Status = "Checking files...";
 
+            var gameDir = _paths.InstanceGame(SelectedInstance.Id);
+
             var exitCode = await _launcher.LaunchAsync(
                 SelectedInstance.Version,
                 Username.Trim(),
+                gameDir,
                 SelectedInstance.RamMb,
                 _cts.Token
             );
@@ -235,7 +261,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenFolder()
     {
-        var dir = SelectedInstance is null ? _paths.Root : Path.Combine(_paths.Instances, SelectedInstance.Id);
+        var dir = SelectedInstance is null ? _paths.Root : _paths.InstanceGame(SelectedInstance.Id);
 
         Directory.CreateDirectory(dir);
 

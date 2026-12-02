@@ -79,7 +79,12 @@
 
                         <StackPanel Spacing="6">
                             <TextBlock Text="Minecraft version" Classes="field" />
-                            <TextBox Text="{Binding SelectedInstance.Version}" PlaceholderText="1.21.4" />
+                            <AutoCompleteBox Text="{Binding SelectedInstance.Version, Mode=TwoWay}"
+                                             ItemsSource="{Binding Versions}"
+                                             PlaceholderText="1.21.4"
+                                             FilterMode="Contains"
+                                             MinimumPrefixLength="0"
+                                             MaxDropDownHeight="240" />
                         </StackPanel>
                         
                         <StackPanel Spacing="6">

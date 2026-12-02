@@ -48,7 +48,7 @@ public sealed class InstanceStore
     
     public void Save(Instance instance)
     {
-        var dir = Path.Combine(_paths.Instances, instance.Id);
+        var dir = _paths.InstanceDir(instance.Id);
         Directory.CreateDirectory(dir);
 
         var json = JsonSerializer.Serialize(instance, new JsonSerializerOptions
@@ -61,7 +61,7 @@ public sealed class InstanceStore
 
     public void Delete(Instance instance)
     {
-        var dir = Path.Combine(_paths.Instances, instance.Id);
+        var dir = _paths.InstanceDir(instance.Id);
         if (Directory.Exists(dir))
             Directory.Delete(dir, recursive: true);
     }

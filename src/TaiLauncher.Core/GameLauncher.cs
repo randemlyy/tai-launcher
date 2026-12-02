@@ -7,6 +7,7 @@ namespace TaiLauncher.Core;
 
 public sealed class GameLauncher
 {
+    private readonly LauncherPaths _paths;
     private readonly MinecraftLauncher _launcher;
     private Process? _process;
 
@@ -17,6 +18,7 @@ public sealed class GameLauncher
 
     public GameLauncher(LauncherPaths paths, string? javaPath = null)
     {
+        _paths = paths;
         _launcher = new MinecraftLauncher(new MinecraftPath(paths.Shared));
 
         _launcher.FileProgressChanged += (_, e) =>
@@ -36,6 +38,21 @@ public sealed class GameLauncher
         JavaPath = javaPath;
     }
 
+    private MinecraftPath CreateGamePath(string gameDir)
+    {
+        Directory.CreateDirectory(gameDir);
+
+        var path = new MinecraftPath(gameDir);
+
+        path.Versions = Path.Combine(_paths.Shared, "versions");
+        path.Library = Path.Combine(_paths.Shared, "libraries");
+        path.Assets = Path.Combine(_paths.Shared, "assets");
+        path.Runtime = Path.Combine(_paths.Shared, "runtime");
+        path.Resource = Path.Combine(_paths.Shared, "resources");
+
+        return path;
+    }
+
     public string? JavaPath { get; }
 
     public event Action<string>? LogReceived;
@@ -47,14 +64,23 @@ public sealed class GameLauncher
         return versions.Select(v => (v.Name, v.Type ?? "unknown"));
     }
 
+    public async Task<IReadOnlyList<string>> GetReleaseVersionsAsync(CancellationToken cancellationToken = default)
+    {
+        var versions = await _launcher.GetAllVersionsAsync(cancellationToken);
+
+        return versions.Where(v => v.Type == "release").OrderByDescending(v => v.ReleaseTime).Select(v => v.Name).ToList();
+    }
+
     public async Task<int> LaunchAsync(
         string version,
         string username,
+        string gameDir,
         int ramMb = 4096,
         CancellationToken cancellationToken = default)
     {
         var option = new MLaunchOption
         {
+            Path = CreateGamePath(gameDir),
             Session = MSession.CreateOfflineSession(username),
             MaximumRamMb = ramMb,
             ScreenWidth = 1280,

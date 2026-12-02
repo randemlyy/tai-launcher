@@ -20,7 +20,8 @@ switch (args.FirstOrDefault())
         var username = args.ElementAtOrDefault(2) ?? "Steve";
         Console.WriteLine($"Data: {paths.Root}");
         Console.WriteLine($"Java: {javaPath ?? "auto-detect"}");
-        var code = await launcher.LaunchAsync(version, username);
+        var gameDir = paths.InstanceGame("cli");
+        var code = await launcher.LaunchAsync(version, username, gameDir);
         Console.WriteLine($"Exit code: {code}");
         break;
     

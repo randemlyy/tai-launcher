@@ -20,4 +20,8 @@ public sealed class LauncherPaths
             }
         }
     }
+
+    public string InstanceDir(string id) => Path.Combine(Instances, id);
+    public string InstanceGame(string id) => Path.Combine(InstanceDir(id), "game");
+
 }
