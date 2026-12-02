@@ -2,12 +2,14 @@ using System.Diagnostics;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.ProcessBuilder;
+using CmlLib.Core.ModLoaders.FabricMC;
 
 namespace TaiLauncher.Core;
 
 public sealed class GameLauncher
 {
     private readonly LauncherPaths _paths;
+    private static readonly HttpClient Http = new();
     private readonly MinecraftLauncher _launcher;
     private Process? _process;
 
@@ -69,6 +71,20 @@ public sealed class GameLauncher
         var versions = await _launcher.GetAllVersionsAsync(cancellationToken);
 
         return versions.Where(v => v.Type == "release").OrderByDescending(v => v.ReleaseTime).Select(v => v.Name).ToList();
+    }
+
+    public async Task<string> PrepareAsync(Instance instance, CancellationToken cancellationToken = default)
+    {
+        if (instance.Loader != "Fabric")
+            return instance.Version;
+        
+        LogReceived?.Invoke($"Installing Fabric for {instance.Version}...");
+
+        var fabric = new FabricInstaller(Http);
+        var versionName = await fabric.Install(instance.Version, _launcher.MinecraftPath);
+
+        LogReceived?.Invoke($"Fabric ready: {versionName}");
+        return versionName;
     }
 
     public async Task<int> LaunchAsync(

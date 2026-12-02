@@ -13,6 +13,9 @@ public partial class Instance : ObservableObject
     public partial string Version { get; set; } = "1.21.4";
 
     [ObservableProperty]
+    public partial string Loader { get; set; } = "Vanilla";
+
+    [ObservableProperty]
     public partial int RamMb { get; set; } = 4096;
 
     [ObservableProperty]

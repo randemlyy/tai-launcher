@@ -30,6 +30,8 @@ public partial class MainViewModel : ViewModelBase
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
+    public string[] LoaderOptions { get; } = ["Vanilla", "Fabric"];
+    
     [ObservableProperty]
     public partial Instance? SelectedInstance { get; set; }
 
@@ -158,12 +160,13 @@ public partial class MainViewModel : ViewModelBase
 
         try
         {
-            Status = "Checking files...";
+            Status = SelectedInstance.Loader == "Fabric" ? "Preparing Fabric..." : "Checking files...";
 
             var gameDir = _paths.InstanceGame(SelectedInstance.Id);
+            var version = await _launcher.PrepareAsync(SelectedInstance, _cts.Token);
 
             var exitCode = await _launcher.LaunchAsync(
-                SelectedInstance.Version,
+                version,
                 Username.Trim(),
                 gameDir,
                 SelectedInstance.RamMb,
@@ -202,6 +205,7 @@ public partial class MainViewModel : ViewModelBase
     {
         var instance = new Instance
         {
+            Loader = SelectedInstance?.Loader ?? "Vanilla",
             Name = NextName(),
             Version = SelectedInstance?.Version ?? "1.21.4",
             RamMb = SelectedInstance?.RamMb ?? 4096,
@@ -220,6 +224,7 @@ public partial class MainViewModel : ViewModelBase
         var source = SelectedInstance;
         var copy = new Instance
         {
+            Loader = source.Loader,
             Name = source.Name + " copy",
             Version = source.Version,
             RamMb = source.RamMb,

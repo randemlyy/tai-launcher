@@ -88,6 +88,13 @@
                         </StackPanel>
                         
                         <StackPanel Spacing="6">
+                            <TextBlock Text="Loader" Classes="field" />
+                            <ComboBox ItemsSource="{Binding LoaderOptions}"
+                                      SelectedItem="{Binding SelectedInstance.Loader}"
+                                      HorizontalAlignment="Stretch" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
                             <TextBlock Text="Memory (MB)" Classes="field" />
                             <ComboBox ItemsSource="{Binding RamOptions}"
                                     SelectedItem="{Binding SelectedInstance.RamMb}"
