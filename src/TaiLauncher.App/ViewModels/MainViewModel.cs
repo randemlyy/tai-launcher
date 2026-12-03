@@ -152,6 +152,25 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
+        var javaPath = SelectedInstance.JavaPath?.Trim();
+
+        if (!string.IsNullOrEmpty(javaPath))
+        {
+            if (Directory.Exists(javaPath))
+            {
+                var exe = Path.Combine(javaPath, "bin", "javaw.exe");
+
+                if (File.Exists(exe))
+                    javaPath = exe;
+            }
+
+            if (!File.Exists(javaPath))
+            {
+                Status = "That Java path doesn't exist.";
+                return;
+            }
+        }
+
         IsBusy = true;
         ProgressPercent = 0;
         _log.Clear();
@@ -170,6 +189,7 @@ public partial class MainViewModel : ViewModelBase
                 Username.Trim(),
                 gameDir,
                 SelectedInstance.RamMb,
+                javaPath,
                 _cts.Token
             );
 

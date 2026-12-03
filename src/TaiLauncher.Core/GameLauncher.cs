@@ -92,6 +92,7 @@ public sealed class GameLauncher
         string username,
         string gameDir,
         int ramMb = 4096,
+        string? javaPath = null,
         CancellationToken cancellationToken = default)
     {
         var option = new MLaunchOption
@@ -105,8 +106,13 @@ public sealed class GameLauncher
             GameLauncherVersion = "0.1.0",
         };
 
-        if (JavaPath is not null)
-            option.JavaPath = JavaPath;
+        var java = string.IsNullOrWhiteSpace(javaPath) ? JavaPath : javaPath;
+
+        if (java is not null)
+        {
+            option.JavaPath = java;
+            LogReceived?.Invoke($"Java: {java}");
+        }
 
         var process = await _launcher.InstallAndBuildProcessAsync(version, option, cancellationToken);
 
