@@ -3,10 +3,11 @@ namespace TaiLauncher.Core;
 public sealed class LauncherPaths
 {
     public string Root { get; }
-    public string Shared    => Path.Combine(Root, "shared");
+    public string Shared => Path.Combine(Root, "shared");
     public string Instances => Path.Combine(Root, "instances");
-    public string Runtime   => Path.Combine(Root, "runtime");
-    public string Logs      => Path.Combine(Root, "logs");
+    public string Runtime => Path.Combine(Root, "runtime");
+    public string SettingsFile => Path.Combine(Root, "settings.json");
+    public string Logs => Path.Combine(Root, "logs");
 
     public LauncherPaths(string? root = null)
     {

@@ -3,6 +3,8 @@ using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.ProcessBuilder;
 using CmlLib.Core.ModLoaders.FabricMC;
+using CmlLib.Core.ModLoaders.QuiltMC;
+
 
 namespace TaiLauncher.Core;
 
@@ -75,16 +77,28 @@ public sealed class GameLauncher
 
     public async Task<string> PrepareAsync(Instance instance, CancellationToken cancellationToken = default)
     {
-        if (instance.Loader != "Fabric")
-            return instance.Version;
-        
-        LogReceived?.Invoke($"Installing Fabric for {instance.Version}...");
-
-        var fabric = new FabricInstaller(Http);
-        var versionName = await fabric.Install(instance.Version, _launcher.MinecraftPath);
-
-        LogReceived?.Invoke($"Fabric ready: {versionName}");
-        return versionName;
+        switch (instance.Loader)
+        {
+            case "Fabric":
+                {
+                    LogReceived?.Invoke($"Installing Fabric for {instance.Version}...");
+                    var versionName = await new FabricInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
+                    LogReceived?.Invoke($"Fabric ready: {versionName}");
+                    return versionName;
+                }
+            
+            case "Quilt":
+                {
+                    LogReceived?.Invoke($"Install Quilt for {instance.Version}...");
+                    var versionName = await new QuiltInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
+                    LogReceived?.Invoke($"Quilt ready: {versionName}");
+                    return versionName;
+                }
+            
+            default:
+                return instance.Version;
+            
+        }
     }
 
     public async Task<int> LaunchAsync(

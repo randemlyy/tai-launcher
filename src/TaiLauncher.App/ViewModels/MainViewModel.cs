@@ -21,6 +21,9 @@ public partial class MainViewModel : ViewModelBase
     private readonly InstanceStore _store;
     private readonly GameLauncher _launcher;
     private readonly StringBuilder _log = new();
+    private readonly SettingsStore _settingsStore;
+    private readonly LauncherSettings _settings;
+    private bool _loading = true;
 
     private Instance? _attached;
     private CancellationTokenSource? _cts;
@@ -30,7 +33,7 @@ public partial class MainViewModel : ViewModelBase
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
-    public string[] LoaderOptions { get; } = ["Vanilla", "Fabric"];
+    public string[] LoaderOptions { get; } = ["Vanilla", "Fabric", "Quilt"];
     
     [ObservableProperty]
     public partial Instance? SelectedInstance { get; set; }
@@ -67,6 +70,9 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel(LauncherPaths paths)
     {
         _paths = paths;
+        _settingsStore = new SettingsStore(paths);
+        _settings = _settingsStore.Load();
+        Username = _settings.Username;
         _store = new InstanceStore(paths);
         _launcher = new GameLauncher(paths, JavaProbe.Find());
 
@@ -98,6 +104,7 @@ public partial class MainViewModel : ViewModelBase
             });
         
         _ = LoadVersionsAsync();
+        _loading = false;
     }
 
 
@@ -140,6 +147,17 @@ public partial class MainViewModel : ViewModelBase
             _store.Save(instance);
     }
 
+    partial void OnUsernameChanged(string value)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        _settings.Username = value;
+        _settingsStore.Save(_settings);
+    }
+
     [RelayCommand]
     private async Task Play()
     {
@@ -179,7 +197,9 @@ public partial class MainViewModel : ViewModelBase
 
         try
         {
-            Status = SelectedInstance.Loader == "Fabric" ? "Preparing Fabric..." : "Checking files...";
+            Status = SelectedInstance.Loader == "Vanilla"
+                ? "Checking files..."
+                : $"Preparing {SelectedInstance.Loader}...";
 
             var gameDir = _paths.InstanceGame(SelectedInstance.Id);
             var version = await _launcher.PrepareAsync(SelectedInstance, _cts.Token);
