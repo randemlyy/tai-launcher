@@ -6,45 +6,22 @@ public sealed class SettingsStore
 {
     private readonly LauncherPaths _paths;
 
-    public SettingsStore(LauncherPaths paths)
-    {
-        _paths = paths;
-    }
+    public SettingsStore(LauncherPaths paths) => _paths = paths;
 
     public LauncherSettings Load()
     {
-        try
-        {
-            if (File.Exists(_paths.SettingsFile))
-            {
-                var settings = JsonSerializer.Deserialize<LauncherSettings>(File.ReadAllText(_paths.SettingsFile));
+        var settings = JsonFile.TryRead<LauncherSettings>(_paths.SettingsFile) ?? new LauncherSettings();
 
-                if (settings != null)
-                {
-                    if (string.IsNullOrWhiteSpace(settings.Username))
-                        settings.Username = "Steve";
+        if (string.IsNullOrWhiteSpace(settings.Username))
+            settings.Username = "Steve";
 
-                    return settings;
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // a broken settings file should never stop the launcher from starting
-        }
 
-        return new LauncherSettings();
+        return settings;
     }
 
     public void Save(LauncherSettings settings)
     {
         Directory.CreateDirectory(_paths.Root);
-
-        var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions
-        {
-            WriteIndented = true,
-        });
-
-        File.WriteAllText(_paths.SettingsFile, json);
+        JsonFile.Write(_paths.SettingsFile, settings);
     }
 }

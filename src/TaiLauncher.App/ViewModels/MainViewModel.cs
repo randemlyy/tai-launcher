@@ -176,10 +176,7 @@ public partial class MainViewModel : ViewModelBase
         {
             if (Directory.Exists(javaPath))
             {
-                var exe = Path.Combine(javaPath, "bin", "javaw.exe");
-
-                if (File.Exists(exe))
-                    javaPath = exe;
+                javaPath = Path.Combine(javaPath, "bin", "java.exe");
             }
 
             if (!File.Exists(javaPath))

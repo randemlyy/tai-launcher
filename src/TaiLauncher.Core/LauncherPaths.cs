@@ -14,12 +14,7 @@ public sealed class LauncherPaths
         Root = root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TaiLauncher");
 
         foreach (var path in new[] { Shared, Instances, Runtime, Logs })
-        {
-            if (!Directory.Exists(path))
-            {
-                Directory.CreateDirectory(path);
-            }
-        }
+            Directory.CreateDirectory(path);
     }
 
     public string InstanceDir(string id) => Path.Combine(Instances, id);

@@ -14,49 +14,27 @@ public sealed class InstanceStore
     public List<Instance> LoadAll()
     {
         Directory.CreateDirectory(_paths.Instances);
-        var result = new List<Instance>();
 
-        foreach (var dir in Directory.GetDirectories(_paths.Instances))
-        {
-            var file = Path.Combine(dir, "instance.json");
-            if (!File.Exists(file)) continue;
-
-            try
-            {
-                var instance = JsonSerializer.Deserialize<Instance>(File.ReadAllText(file));
-                if (instance != null)
-                {
-                    result.Add(instance);
-                }
-            }
-
-            catch (JsonException)
-            {
-                
-            }
-        }
-
+        var result = Directory.GetDirectories(_paths.Instances)
+            .Select(dir => JsonFile.TryRead<Instance>(Path.Combine(dir, "instance.json")))
+            .OfType<Instance>()
+            .ToList();
+        
         if (result.Count == 0)
         {
-            var fresh = new Instance() { Name = "Vanilla", Version = "1.21.4" };
+            var fresh = new Instance { Name = "Vanilla", Version = "1.21.4" };
             Save(fresh);
             result.Add(fresh);
         }
 
         return result;
     }
+
     
     public void Save(Instance instance)
     {
-        var dir = _paths.InstanceDir(instance.Id);
-        Directory.CreateDirectory(dir);
-
-        var json = JsonSerializer.Serialize(instance, new JsonSerializerOptions
-        {
-            WriteIndented = true,
-        });
-
-        File.WriteAllText(Path.Combine(dir, "instance.json"), json);
+        Directory.CreateDirectory(_paths.InstanceDir(instance.Id));
+        JsonFile.Write(Path.Combine(_paths.InstanceDir(instance.Id), "instance.json"), instance);
     }
 
     public void Delete(Instance instance)
