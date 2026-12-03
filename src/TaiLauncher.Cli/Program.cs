@@ -16,14 +16,18 @@ switch (args.FirstOrDefault())
         break;
 
     case "launch":
+    {
         var version = args.ElementAtOrDefault(1) ?? "1.21.4";
         var username = args.ElementAtOrDefault(2) ?? "Steve";
         Console.WriteLine($"Data: {paths.Root}");
         Console.WriteLine($"Java: {javaPath ?? "auto-detect"}");
         var gameDir = paths.InstanceGame("cli");
-        var code = await launcher.LaunchAsync(version, username, gameDir);
+        using var session = await launcher.LaunchAsync(version, username, gameDir);
+        session.Log += Console.WriteLine;
+        var code = await session.WaitForExitAsync();
         Console.WriteLine($"Exit code: {code}");
         break;
+    }
     
     default:
         Console.WriteLine("Usage: TaiLauncher.Cli <command> [args]");

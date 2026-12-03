@@ -1,19 +1,16 @@
-using System.Diagnostics;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
-using CmlLib.Core.ProcessBuilder;
 using CmlLib.Core.ModLoaders.FabricMC;
 using CmlLib.Core.ModLoaders.QuiltMC;
-
+using CmlLib.Core.ProcessBuilder;
 
 namespace TaiLauncher.Core;
 
 public sealed class GameLauncher
 {
-    private readonly LauncherPaths _paths;
     private static readonly HttpClient Http = new();
+    private readonly LauncherPaths _paths;
     private readonly MinecraftLauncher _launcher;
-    private Process? _process;
 
     private int _filesDone;
     private int _filesTotal;
@@ -80,28 +77,27 @@ public sealed class GameLauncher
         switch (instance.Loader)
         {
             case "Fabric":
-                {
-                    LogReceived?.Invoke($"Installing Fabric for {instance.Version}...");
-                    var versionName = await new FabricInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
-                    LogReceived?.Invoke($"Fabric ready: {versionName}");
-                    return versionName;
-                }
-            
+            {
+                LogReceived?.Invoke($"Installing Fabric for {instance.Version}...");
+                var versionName = await new FabricInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
+                LogReceived?.Invoke($"Fabric ready: {versionName}");
+                return versionName;
+            }
+
             case "Quilt":
-                {
-                    LogReceived?.Invoke($"Install Quilt for {instance.Version}...");
-                    var versionName = await new QuiltInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
-                    LogReceived?.Invoke($"Quilt ready: {versionName}");
-                    return versionName;
-                }
-            
+            {
+                LogReceived?.Invoke($"Installing Quilt for {instance.Version}...");
+                var versionName = await new QuiltInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
+                LogReceived?.Invoke($"Quilt ready: {versionName}");
+                return versionName;
+            }
+
             default:
                 return instance.Version;
-            
         }
     }
 
-    public async Task<int> LaunchAsync(
+    public async Task<LaunchSession> LaunchAsync(
         string version,
         string username,
         string gameDir,
@@ -135,39 +131,23 @@ public sealed class GameLauncher
         process.StartInfo.RedirectStandardError = true;
         process.EnableRaisingEvents = true;
 
+        var session = new LaunchSession(process, version);
+
         process.OutputDataReceived += (_, e) =>
         {
-            if (e.Data is not null) LogReceived?.Invoke(e.Data);
-        };
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data is not null) LogReceived?.Invoke(e.Data);
+            if (e.Data is not null) session.Write(e.Data);
         };
 
-        _process = process;
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is not null) session.Write(e.Data);
+        };
+
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+
         LogReceived?.Invoke($"Started Minecraft {version} as {username}");
-
-        using var registration = cancellationToken.Register(KillRunningGame);
-
-        await process.WaitForExitAsync(CancellationToken.None);
-
-        _process = null;
-        return process.ExitCode;
-    }
-
-    public void KillRunningGame()
-    {
-        try
-        {
-            if (_process is { HasExited: false })
-                _process.Kill(entireProcessTree: true);
-        }
-        catch
-        {
-            // the game may have exited between the check and the kill
-        }
+        return session;
     }
 }

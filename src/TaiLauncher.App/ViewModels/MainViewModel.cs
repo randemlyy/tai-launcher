@@ -25,6 +25,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly LauncherSettings _settings;
     private Instance? _attached;
     private CancellationTokenSource? _cts;
+    private LaunchSession? _session;
 
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
@@ -225,7 +226,7 @@ public partial class MainViewModel : ViewModelBase
             var gameDir = _paths.InstanceGame(SelectedInstance.Id);
             var version = await _launcher.PrepareAsync(SelectedInstance, _cts.Token);
 
-            var exitCode = await _launcher.LaunchAsync(
+            _session = await _launcher.LaunchAsync(
                 version,
                 Username.Trim(),
                 gameDir,
@@ -234,7 +235,14 @@ public partial class MainViewModel : ViewModelBase
                 _cts.Token
             );
 
-            Status = exitCode == 0 ? "Game exited successfully." : $"Game exited with code {exitCode}.";
+            _session.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
+
+            if (_cts.IsCancellationRequested)
+                _session.Cancel();
+
+            var exitCode = await _session.WaitForExitAsync();
+
+            Status = _cts.IsCancellationRequested ? "Cancelled" : exitCode == 0 ? "Game exited successfully." : $"Game exited with code {exitCode}";
         }
         catch (OperationCanceledException)
         {
@@ -249,6 +257,8 @@ public partial class MainViewModel : ViewModelBase
         {
             IsBusy = false;
             ProgressPercent = 0;
+            _session?.Dispose();
+            _session = null;
             _cts.Dispose();
             _cts = null;
         }
@@ -258,7 +268,7 @@ public partial class MainViewModel : ViewModelBase
     private void Cancel()
     {
         _cts?.Cancel();
-        _launcher.KillRunningGame();
+        _session?.Cancel();
     }
 
     [RelayCommand]
