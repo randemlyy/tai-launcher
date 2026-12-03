@@ -1,8 +1,7 @@
 ﻿using TaiLauncher.Core;
 
 var paths = new LauncherPaths();
-var javaPath = JavaProbe.Find();
-var launcher = new GameLauncher(paths, javaPath);
+var launcher = new GameLauncher(paths);
 launcher.LogReceived += Console.WriteLine;
 launcher.ProgressChanged += p => Console.WriteLine($"Progress: {p.FilesDone}/{p.FilesTotal} files, {p.BytesDone}/{p.BytesTotal} bytes");
 
@@ -20,7 +19,6 @@ switch (args.FirstOrDefault())
         var version = args.ElementAtOrDefault(1) ?? "1.21.4";
         var username = args.ElementAtOrDefault(2) ?? "Steve";
         Console.WriteLine($"Data: {paths.Root}");
-        Console.WriteLine($"Java: {javaPath ?? "auto-detect"}");
         var gameDir = paths.InstanceGame("cli");
         using var session = await launcher.LaunchAsync(version, username, gameDir);
         session.Log += Console.WriteLine;

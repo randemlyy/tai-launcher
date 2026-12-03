@@ -35,7 +35,7 @@ public partial class MainViewModel : ViewModelBase
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
-    public string[] LoaderOptions { get; } = ["Vanilla", "Fabric", "Quilt"];
+    public string[] LoaderOptions { get; } = ["Vanilla", "Fabric", "Quilt", "Forge", "NeoForge"];
     
     [ObservableProperty]
     public partial Instance? SelectedInstance { get; set; }
@@ -187,7 +187,7 @@ public partial class MainViewModel : ViewModelBase
 
         _store = new InstanceStore(paths);
         _mods = new ModStore(paths);
-        _launcher = new GameLauncher(paths, JavaProbe.Find());
+        _launcher = new GameLauncher(paths);
 
         foreach (var instance in _store.LoadAll())
         {

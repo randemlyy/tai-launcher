@@ -144,7 +144,7 @@
                         <StackPanel Spacing="6">
                             <TextBlock Text="Java path" Classes="field" />
                             <TextBox Text="{Binding SelectedInstance.JavaPath}"
-                                    PlaceholderText="Detect automatically" />
+                                    PlaceholderText="Bundled runtime (leave blank)" />
                         </StackPanel>
 
                     </StackPanel>

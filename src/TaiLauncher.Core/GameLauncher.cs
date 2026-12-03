@@ -3,6 +3,10 @@ using CmlLib.Core.Auth;
 using CmlLib.Core.ModLoaders.FabricMC;
 using CmlLib.Core.ModLoaders.QuiltMC;
 using CmlLib.Core.ProcessBuilder;
+using CmlLib.Core.Installer.Forge;
+using CmlLib.Core.Installer.Forge.Versions;
+using CmlLib.Core.Installer.NeoForge;
+using CmlLib.Core.Installers;
 
 namespace TaiLauncher.Core;
 
@@ -36,7 +40,6 @@ public sealed class GameLauncher
             ProgressChanged?.Invoke(new DownloadProgress(_filesDone, _filesTotal, _bytesDone, _bytesTotal));
         };
 
-        JavaPath = javaPath;
     }
 
     private MinecraftPath CreateGamePath(string gameDir)
@@ -54,8 +57,45 @@ public sealed class GameLauncher
         return path;
     }
 
-    public string? JavaPath { get; }
+	public static string? ResolveJava(string? path)
+	{
+		if (string.IsNullOrWhiteSpace(path))
+			return null;
+		
+		path = path.Trim();
 
+		if (Directory.Exists(path))
+			path = Path.Combine(path, "bin", "java.exe");
+		
+		return File.Exists(path) ? path : null;
+	}
+
+	private ForgeInstallOptions ForgeOptions(CancellationToken ct) => new()
+	{
+		CancellationToken = ct,
+		FileProgress = new Progress<InstallerProgressChangedEventArgs>(e =>
+		{
+			ProgressChanged?.Invoke(new DownloadProgress(e.ProgressedTasks, e.TotalTasks, _bytesDone, _bytesTotal));
+		}),
+		ByteProgress = new Progress<ByteProgress>(e =>
+		{
+			ProgressChanged?.Invoke(new DownloadProgress(_filesDone, _filesTotal, e.ProgressedBytes, e.TotalBytes));
+		}),
+		InstallerOutput = new Progress<string>(line => LogReceived?.Invoke(line)),
+	};
+
+	private static bool AtLeast(string version, int major, int minor, int patch)
+	{
+		var p = version.Split('.');
+
+		if (p.Length < 2 || !int.TryParse(p[0], out var a) || !int.TryParse(p[1], out var b))
+			return false;
+
+		var c = p.Length > 2 && int.TryParse(p[2], out var n) ? n : 0;
+
+		return a > major || (a == major && (b > minor || (b == minor && c >= patch)));
+	}
+	
     public event Action<string>? LogReceived;
     public event Action<DownloadProgress>? ProgressChanged;
 
@@ -92,10 +132,63 @@ public sealed class GameLauncher
                 return versionName;
             }
 
+			case "Forge":
+				return await InstallForge(instance, cancellationToken);
+			
+			case "NeoForge" when AtLeast(instance.Version, 1, 20, 2):
+				return await InstallNeoForge(instance, cancellationToken);
+			
+			case "NeoForge":
+				throw new InvalidOperationException("neoforge needs 1.20.2 bruv. Use forge or update minecraft");
+
             default:
                 return instance.Version;
         }
     }
+
+	private async Task<string> InstallForge(Instance instance, CancellationToken ct)
+	{
+		LogReceived?.Invoke($"Installing Forge for {instance.Version}...");
+
+		var builds = await new ForgeVersionLoader(Http).GetForgeVersions(instance.Version);
+		var build = builds.FirstOrDefault(b => b.IsRecommendedVersion)
+			?? builds.FirstOrDefault(b => b.IsLatestVersion)
+			?? builds.FirstOrDefault()
+			?? throw new InvalidOperationException($"get a forge version for minecraft version {instance.Version}");
+
+		var installer = new ForgeInstallerVersionMapper().CreateInstaller(build);
+
+		await _launcher.InstallAsync(instance.Version, cancellationToken: ct);
+
+		var options = ForgeOptions(ct);
+		options.JavaPath = ResolveJava(instance.JavaPath);
+
+		if (options.JavaPath is null)
+		{
+			var version = await _launcher.GetVersionAsync(instance.Version, ct);
+			options.JavaPath = _launcher.GetJavaPath(version) ?? _launcher.GetDefaultJavaPath() ?? throw new InvalidOperationException("forge needs java bradar");
+		}
+
+		await installer.Install(_launcher.MinecraftPath, _launcher.GameInstaller, options);
+		await _launcher.GetAllVersionsAsync(ct);
+
+		LogReceived?.Invoke($"forge {installer.VersionName}");
+		return installer.VersionName;
+
+	}
+
+	private async Task<string> InstallNeoForge(Instance instance, CancellationToken ct)
+	{
+		LogReceived?.Invoke($"Installing NeoForge for {instance.Version}...");
+
+		var options = ForgeOptions(ct);
+		options.JavaPath = ResolveJava(instance.JavaPath);
+
+		var version = await new NeoForgeInstaller(_launcher).Install(instance.Version, options);
+
+		LogReceived?.Invoke($"yoo neoforge ready (no one uses ts) {version}");
+		return version;
+	}
 
     public async Task<LaunchSession> LaunchAsync(
         string version,
@@ -116,15 +209,14 @@ public sealed class GameLauncher
             GameLauncherVersion = "0.1.0",
         };
 
-        var java = string.IsNullOrWhiteSpace(javaPath) ? JavaPath : javaPath;
+		var java = ResolveJava(javaPath);
 
-        if (java is not null)
-        {
-            option.JavaPath = java;
-            LogReceived?.Invoke($"Java: {java}");
-        }
+		if (java is not null)
+			option.JavaPath = java;
+		
 
-        var process = await _launcher.InstallAndBuildProcessAsync(version, option, cancellationToken);
+		var process = await _launcher.InstallAndBuildProcessAsync(version, option, cancellationToken);
+		LogReceived?.Invoke($"Java: {option.JavaPath ?? "not found"}");
 
         process.StartInfo.UseShellExecute = false;
         process.StartInfo.RedirectStandardOutput = true;
