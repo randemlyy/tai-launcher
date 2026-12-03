@@ -23,8 +23,6 @@ public partial class MainViewModel : ViewModelBase
     private readonly StringBuilder _log = new();
     private readonly SettingsStore _settingsStore;
     private readonly LauncherSettings _settings;
-    private bool _loading = true;
-
     private Instance? _attached;
     private CancellationTokenSource? _cts;
 
@@ -39,7 +37,20 @@ public partial class MainViewModel : ViewModelBase
     public partial Instance? SelectedInstance { get; set; }
 
     [ObservableProperty]
-    public partial string Username { get; set; } = "Steve";
+    [NotifyPropertyChangedFor(nameof(HasAccount))]
+    [NotifyPropertyChangedFor(nameof(SetupButtonText))]
+    public partial string Username { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNameValid))]
+    public partial string NameInput { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsSettingUp { get; set; }
+
+    public bool HasAccount => !string.IsNullOrEmpty(Username);
+    public bool IsNameValid => Regex.IsMatch(NameInput, "^[A-Za-z0-9_]{3,16}$");
+    public string SetupButtonText => HasAccount ? "Save" : "Start playing";
 
     [ObservableProperty]
     public partial string Status { get; set; } = "Ready";
@@ -62,17 +73,43 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleLog() => IsLogVisible = !IsLogVisible;
 
-    public MainViewModel() : this(new LauncherPaths())
+    [RelayCommand]
+    private void FinishSetup()
     {
+        if (!IsNameValid)
+            return;
         
+        Username = NameInput.Trim();
+        _settings.Username = Username;
+        _settingsStore.Save(_settings);
+        IsSettingUp = false;
     }
+
+    [RelayCommand]
+    private void ChangeName()
+    {
+        NameInput = Username;
+        IsSettingUp = true;
+    }
+
+    [RelayCommand]
+    private void CancelSetup()
+    {
+        NameInput = Username;
+        IsSettingUp = false;
+    }
+
+    public MainViewModel() : this(new LauncherPaths()) { }
 
     public MainViewModel(LauncherPaths paths)
     {
         _paths = paths;
         _settingsStore = new SettingsStore(paths);
         _settings = _settingsStore.Load();
-        Username = _settings.Username;
+        Username = _settings.Username ?? "";
+        NameInput = Username;
+        IsSettingUp = !HasAccount;
+
         _store = new InstanceStore(paths);
         _launcher = new GameLauncher(paths, JavaProbe.Find());
 
@@ -104,9 +141,7 @@ public partial class MainViewModel : ViewModelBase
             });
         
         _ = LoadVersionsAsync();
-        _loading = false;
     }
-
 
     private async Task LoadVersionsAsync()
     {
@@ -145,17 +180,6 @@ public partial class MainViewModel : ViewModelBase
     {
         if (sender is Instance instance)
             _store.Save(instance);
-    }
-
-    partial void OnUsernameChanged(string value)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        _settings.Username = value;
-        _settingsStore.Save(_settings);
     }
 
     [RelayCommand]

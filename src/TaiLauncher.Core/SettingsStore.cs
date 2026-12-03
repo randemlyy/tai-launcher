@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace TaiLauncher.Core;
 
 public sealed class SettingsStore
@@ -8,16 +6,8 @@ public sealed class SettingsStore
 
     public SettingsStore(LauncherPaths paths) => _paths = paths;
 
-    public LauncherSettings Load()
-    {
-        var settings = JsonFile.TryRead<LauncherSettings>(_paths.SettingsFile) ?? new LauncherSettings();
-
-        if (string.IsNullOrWhiteSpace(settings.Username))
-            settings.Username = "Steve";
-
-
-        return settings;
-    }
+    public LauncherSettings Load() =>
+        JsonFile.TryRead<LauncherSettings>(_paths.SettingsFile) ?? new LauncherSettings();
 
     public void Save(LauncherSettings settings)
     {

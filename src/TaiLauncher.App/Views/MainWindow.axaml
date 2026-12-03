@@ -48,7 +48,24 @@
                         Padding="8,3"
                         FontSize="11" />
             </Grid>
-            
+
+            <Border DockPanel.Dock="Bottom"
+                    BorderBrush="#24262c"
+                    BorderThickness="0,1,0,0">
+                <Grid Margin="16,10" ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Username}" FontSize="13" />
+                        <TextBlock Text="Offline" FontSize="11" Foreground="#8b909a" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="Change"
+                            Command="{Binding ChangeNameCommand}"
+                            Padding="8,3"
+                            FontSize="11"
+                            VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
             <ListBox ItemsSource="{Binding Instances}"
                      SelectedItem="{Binding SelectedInstance}"
                      Background="Transparent"
@@ -132,11 +149,6 @@
 
                     </StackPanel>
 
-                    <StackPanel Spacing="6" Width="300" HorizontalAlignment="Left">
-                        <TextBlock Text="Player name" Classes="field" />
-                        <TextBox Text="{Binding Username}" />
-                    </StackPanel>
-
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button Content="Play"
@@ -193,5 +205,46 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <Border Grid.ColumnSpan="3"
+                IsVisible="{Binding IsSettingUp}"
+                Background="#141519">
+            <StackPanel Width="300"
+                        Spacing="18"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+
+                <StackPanel Spacing="3">
+                    <TextBlock Text="Tai Launcher" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Text="Pick the name you'll play as."
+                               FontSize="11"
+                               Foreground="#8b909a" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Player name" Classes="field" />
+                    <TextBox Text="{Binding NameInput}" PlaceholderText="Steve" />
+                    <TextBlock Text="3-16 letters, numbers or underscores."
+                               FontSize="11"
+                               Foreground="#8b909a" />
+                </StackPanel>
+
+                <TextBlock Text="Changing your name makes existing worlds see a new player."
+                           FontSize="11"
+                           Foreground="#8b909a"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasAccount}" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{Binding SetupButtonText}"
+                            Classes="accent"
+                            Command="{Binding FinishSetupCommand}"
+                            IsEnabled="{Binding IsNameValid}" />
+                    <Button Content="Cancel"
+                            Command="{Binding CancelSetupCommand}"
+                            IsVisible="{Binding HasAccount}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>
