@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -23,12 +24,14 @@ public partial class MainViewModel : ViewModelBase
     private readonly StringBuilder _log = new();
     private readonly SettingsStore _settingsStore;
     private readonly LauncherSettings _settings;
+    private readonly ModStore _mods;
     private Instance? _attached;
     private CancellationTokenSource? _cts;
     private LaunchSession? _session;
 
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
+    public ObservableCollection<ModFile> Mods { get; } = new();
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
@@ -69,10 +72,81 @@ public partial class MainViewModel : ViewModelBase
     public partial bool IsLogVisible { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModToggleText))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedMod))]
+    public partial ModFile? SelectedMod { get; set; }
+
+    [ObservableProperty]
+    public partial bool ConfirmModDelete { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsModsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasMods { get; set; }
+
+    public bool HasSelectedMod => SelectedMod is not null;
+    public string ModToggleText => SelectedMod?.IsEnabled == true ? "Disable" : "Enable";
+
+    [ObservableProperty]
     public partial bool ConfirmDelete { get; set; }
 
     [RelayCommand]
     private void ToggleLog() => IsLogVisible = !IsLogVisible;
+
+    [RelayCommand]
+    private void ToggleMods()
+    {
+        if (SelectedInstance is null)
+            return;
+
+        RefreshMods();
+        IsModsOpen = !IsModsOpen;
+    }
+
+    [RelayCommand]
+    private void ToggleSelectedMod()
+    {
+        if (SelectedMod is null)
+            return;
+
+        var name = SelectedMod.Name;
+        _mods.SetEnabled(SelectedMod, !SelectedMod.IsEnabled);
+        RefreshMods();
+        SelectedMod = Mods.FirstOrDefault(mod => mod.Name == name);
+    }
+
+    [RelayCommand]
+    private void DeleteSelectedMod()
+    {
+        if (SelectedMod is null)
+            return;
+
+        if (!ConfirmModDelete)
+        {
+            ConfirmModDelete = true;
+            return;
+        }
+
+        _mods.Delete(SelectedMod);
+        RefreshMods();
+    }
+
+    [RelayCommand]
+    private void OpenModsFolder()
+    {
+        if (SelectedInstance is null)
+            return;
+
+        var dir = _paths.InstanceMods(SelectedInstance.Id);
+        Directory.CreateDirectory(dir);
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = dir,
+            UseShellExecute = true,
+        });
+    }
 
     [RelayCommand]
     private void FinishSetup()
@@ -112,6 +186,7 @@ public partial class MainViewModel : ViewModelBase
         IsSettingUp = !HasAccount;
 
         _store = new InstanceStore(paths);
+        _mods = new ModStore(paths);
         _launcher = new GameLauncher(paths, JavaProbe.Find());
 
         foreach (var instance in _store.LoadAll())
@@ -175,8 +250,12 @@ public partial class MainViewModel : ViewModelBase
             _attached.PropertyChanged += OnInstanceEdited;
         
         ConfirmDelete = false;
+        IsModsOpen = false;
+        RefreshMods();
     }
     
+    partial void OnSelectedModChanged(ModFile? value) => ConfirmModDelete = false;
+
     private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is Instance instance)
@@ -375,5 +454,39 @@ public partial class MainViewModel : ViewModelBase
         File.Copy(sourcePath, dest, overwrite: true);
 
         SelectedInstance.IconPath = dest;
+    }
+
+    public void ImportMods(IEnumerable<string?> paths)
+    {
+        if (SelectedInstance is null || IsBusy)
+            return;
+
+        var count = 0;
+
+        foreach (var path in paths)
+        {
+            if (path is null || !path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+                continue;
+
+            _mods.Import(SelectedInstance.Id, path);
+            count++;
+        }
+
+        if (count == 0)
+            return;
+
+        RefreshMods();
+    }
+
+    private void RefreshMods()
+    {
+        Mods.Clear();
+        SelectedMod = null;
+
+        if (SelectedInstance is not null)
+            foreach (var mod in _mods.List(SelectedInstance.Id))
+                Mods.Add(mod);
+
+        HasMods = Mods.Count > 0;
     }
 }

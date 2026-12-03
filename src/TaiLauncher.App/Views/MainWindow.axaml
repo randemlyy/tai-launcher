@@ -170,6 +170,9 @@
                             <Button Content="Confirm delete"
                                     Command="{Binding DeleteCommand}"
                                     IsVisible="{Binding ConfirmDelete}" />
+                            <Button Content="Mods"
+                                    Command="{Binding ToggleModsCommand}"
+                                    IsEnabled="{Binding !IsBusy}" />
                         </StackPanel>
                     </StackPanel>
 
@@ -205,6 +208,76 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <Border x:Name="ModsPanel"
+                Grid.ColumnSpan="3"
+                IsVisible="{Binding IsModsOpen}"
+                Background="#141519">
+            <StackPanel Width="420"
+                        Spacing="18"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+
+                <StackPanel Spacing="3">
+                    <TextBlock Text="Mods" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Text="Drop .jar files here, or add them from disk. Fabric and Quilt load them."
+                               FontSize="11"
+                               Foreground="#8b909a"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+
+                <TextBlock Text="No mods yet."
+                           FontSize="11"
+                           Foreground="#8b909a"
+                           IsVisible="{Binding !HasMods}" />
+
+                <ListBox ItemsSource="{Binding Mods}"
+                         SelectedItem="{Binding SelectedMod, Mode=TwoWay}"
+                         IsVisible="{Binding HasMods}"
+                         MaxHeight="280"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:ModFile">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Text="{Binding Name}"
+                                           FontSize="13"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding State}"
+                                           FontSize="11"
+                                           Foreground="#8b909a"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{Binding ModToggleText}"
+                            Command="{Binding ToggleSelectedModCommand}"
+                            IsEnabled="{Binding HasSelectedMod}" />
+                    <Button Content="Delete"
+                            Command="{Binding DeleteSelectedModCommand}"
+                            IsEnabled="{Binding HasSelectedMod}"
+                            IsVisible="{Binding !ConfirmModDelete}" />
+                    <Button Content="Confirm delete"
+                            Command="{Binding DeleteSelectedModCommand}"
+                            IsVisible="{Binding ConfirmModDelete}" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Add mods..."
+                            Classes="accent"
+                            Click="AddMods_Click" />
+                    <Button Content="Open folder"
+                            Command="{Binding OpenModsFolderCommand}" />
+                    <Button Content="Close"
+                            Command="{Binding ToggleModsCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
         <Border Grid.ColumnSpan="3"
                 IsVisible="{Binding IsSettingUp}"
