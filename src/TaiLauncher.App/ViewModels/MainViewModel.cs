@@ -328,4 +328,21 @@ public partial class MainViewModel : ViewModelBase
 
         LogText = _log.ToString();
     }
+
+    public void SetIcon(string? sourcePath)
+    {
+        if (SelectedInstance is null || string.IsNullOrWhiteSpace(sourcePath))
+            return;
+        
+        if (!File.Exists(sourcePath))
+            return;
+        
+        var dir = _paths.InstanceDir(SelectedInstance.Id);
+        Directory.CreateDirectory(dir);
+
+        var dest = Path.Combine(dir, "icon" + Path.GetExtension(sourcePath).ToLowerInvariant());
+        File.Copy(sourcePath, dest, overwrite: true);
+
+        SelectedInstance.IconPath = dest;
+    }
 }

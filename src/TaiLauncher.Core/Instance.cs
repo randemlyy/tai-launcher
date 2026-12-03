@@ -20,4 +20,7 @@ public partial class Instance : ObservableObject
 
     [ObservableProperty]
     public partial string? JavaPath { get; set; }
+
+    [ObservableProperty]
+    public partial string? IconPath { get; set; }
 }

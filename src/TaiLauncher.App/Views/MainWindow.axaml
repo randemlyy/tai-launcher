@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TaiLauncher.App.ViewModels"
         xmlns:core="using:TaiLauncher.Core"
+        xmlns:converters="using:TaiLauncher.App.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="600"
@@ -16,6 +17,10 @@
     <Design.DataContext>
         <vm:MainViewModel />
     </Design.DataContext>
+
+    <Window.Resources>
+        <converters:InstanceIconConverter x:Key="InstanceIcon" />
+    </Window.Resources>
 
     <Window.Styles>
         <Style Selector="TextBlock.field">
@@ -52,10 +57,20 @@
                      Padding="0">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="core:Instance">
-                        <StackPanel Spacing="1">
-                            <TextBlock Text="{Binding Name}" FontSize="13" />
-                            <TextBlock Text="{Binding Version}" FontSize="11" Foreground="#8b909a" />
-                        </StackPanel>
+                        <Grid ColumnDefinitions="20,*" ColumnSpacing="10">
+                            <Border Width="20" Height="20"
+                                    CornerRadius="4"
+                                    Background="#24262c"
+                                    ClipToBounds="True"
+                                    VerticalAlignment="Center">
+                                <Image Source="{Binding IconPath, Converter={StaticResource InstanceIcon}}"
+                                       Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="1">
+                                <TextBlock Text="{Binding Name}" FontSize="13" />
+                                <TextBlock Text="{Binding Version}" FontSize="11" Foreground="#8b909a" />
+                            </StackPanel>
+                        </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
@@ -66,10 +81,18 @@
         <Grid Grid.Column="2" RowDefinitions="*,Auto">
             <ScrollViewer Grid.Row="0">
                 <StackPanel Margin="32,28" Spacing="22" MaxWidth="480" HorizontalAlignment="Left">
-                    <StackPanel Spacing="3">
-                        <TextBlock Text="{Binding SelectedInstance.Name}" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding Status}" FontSize="11" Foreground="#8b909a" />
-                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{Binding SelectedInstance.Name}" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Status}" FontSize="11" Foreground="#8b909a" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="Change icon"
+                                Padding="8,3"
+                                FontSize="11"
+                                VerticalAlignment="Top"
+                                Click="ChangeIcon_Click" />
+                    </Grid>
 
                     <StackPanel Spacing="14" Width="300" HorizontalAlignment="Left">
                         <StackPanel Spacing="6">
