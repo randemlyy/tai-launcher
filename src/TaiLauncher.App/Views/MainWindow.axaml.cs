@@ -44,6 +44,32 @@ public partial class MainWindow : Window
             viewModel.ImportMods(files.Select(file => file.TryGetLocalPath()));
     }
 
+    private async void ImportPack_Click(object? sender, RoutedEventArgs e)
+    {
+        var top = TopLevel.GetTopLevel(this);
+        if (top is null)
+            return;
+        
+        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import modpack",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Modrinth packs")
+                {
+                    Patterns = ["*.mrpack"],
+                },
+            ],
+        });
+
+        if (files.Count == 0)
+            return;
+        
+        if (DataContext is MainViewModel vm)
+            await vm.ImportPack(files[0].TryGetLocalPath());
+    }
+
     private void Mods_DragOver(object? sender, DragEventArgs e) =>
         e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
 

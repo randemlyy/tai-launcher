@@ -42,11 +42,17 @@
                            FontSize="11"
                            FontWeight="SemiBold"
                            Foreground="#8b909a" />
-                <Button Grid.Column="1"
-                        Content="New"
-                        Command="{Binding NewCommand}"
-                        Padding="8,3"
-                        FontSize="11" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <Button Content="Import"
+                            Click="ImportPack_Click"
+                            Padding="8,3"
+                            FontSize="11"
+                            IsEnabled="{Binding !IsBusy}" />
+                    <Button Content="New"
+                            Command="{Binding NewCommand}"
+                            Padding="8,3"
+                            FontSize="11" />
+                </StackPanel>
             </Grid>
 
             <Border DockPanel.Dock="Bottom"

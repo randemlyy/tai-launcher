@@ -25,6 +25,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly SettingsStore _settingsStore;
     private readonly LauncherSettings _settings;
     private readonly ModStore _mods;
+    private readonly ModpackImporter _packs;
     private Instance? _attached;
     private CancellationTokenSource? _cts;
     private LaunchSession? _session;
@@ -188,6 +189,14 @@ public partial class MainViewModel : ViewModelBase
         _store = new InstanceStore(paths);
         _mods = new ModStore(paths);
         _launcher = new GameLauncher(paths);
+
+        _packs = new ModpackImporter(paths, _store);
+        _packs.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
+        _packs.Progress += (done, total) => Dispatcher.UIThread.Post(() =>
+        {
+            ProgressPercent = total > 0 ? done * 100.0 / total : 0;
+            Status = $"downloading pack: {done}/{total}";
+        });
 
         foreach (var instance in _store.LoadAll())
         {
@@ -476,6 +485,43 @@ public partial class MainViewModel : ViewModelBase
             return;
 
         RefreshMods();
+    }
+
+    public async Task ImportPack(string? path)
+    {
+        if (path is null || IsBusy)
+            return;
+
+        IsBusy = true;
+        ProgressPercent = 0;
+        Status = "reading pack...";
+        _log.Clear();
+        LogText = string.Empty;
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            var instance = await _packs.ImportAsync(path, _cts.Token);
+            Instances.Add(instance);
+            SelectedInstance = instance;
+            Status = $"Imported {instance.Name}";
+        }    
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not import that pack";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressPercent = 0;
+            _cts.Dispose();
+            _cts = null;
+        }
     }
 
     private void RefreshMods()

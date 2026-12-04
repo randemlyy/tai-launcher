@@ -21,7 +21,7 @@ public sealed class GameLauncher
     private long _bytesDone;
     private long _bytesTotal;
 
-    public GameLauncher(LauncherPaths paths, string? javaPath = null)
+    public GameLauncher(LauncherPaths paths)
     {
         _paths = paths;
         _launcher = new MinecraftLauncher(new MinecraftPath(paths.Shared));
