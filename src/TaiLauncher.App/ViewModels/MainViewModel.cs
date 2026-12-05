@@ -25,6 +25,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly SettingsStore _settingsStore;
     private readonly LauncherSettings _settings;
     private readonly ModStore _mods;
+    private readonly StreamWriter? _logFile;
     private readonly ModpackImporter _packs;
     private Instance? _attached;
     private CancellationTokenSource? _cts;
@@ -182,6 +183,8 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel(LauncherPaths paths)
     {
         _paths = paths;
+        _logFile = OpenLogFile();
+        _logFile?.WriteLine($"{DateTime.Now:u} {Environment.OSVersion}");
         _settingsStore = new SettingsStore(paths);
         _settings = _settingsStore.Load();
         Username = _settings.Username ?? "";
@@ -287,6 +290,24 @@ public partial class MainViewModel : ViewModelBase
     {
         if (sender is Instance instance)
             _store.Save(instance);
+    }
+
+    private StreamWriter? OpenLogFile()
+    {
+        try
+        {
+            var path = Path.Combine(_paths.Logs, "launcher.log");
+            var info = new FileInfo(path);
+
+            if (info.Exists && info.Length > 2_000_000)
+                info.MoveTo(Path.Combine(_paths.Logs, "launcher.old.log"), overwrite: true);
+            
+            return new StreamWriter(path, append: true) { AutoFlush = true };
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     [RelayCommand]
@@ -425,7 +446,16 @@ public partial class MainViewModel : ViewModelBase
         }
 
         var instance = SelectedInstance;
-        _store.Delete(instance);
+
+        try
+        {
+            _store.Delete(instance);
+        }
+        catch (Exception ex)
+        {
+            Status = "could not delete: " + ex.Message;
+            return;
+        }
         Instances.Remove(instance);
         SelectedInstance = Instances.FirstOrDefault();
         ConfirmDelete = false;
@@ -456,6 +486,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void AppendLog(string line)
     {
+        _logFile?.WriteLine($"{DateTime.Now:HH:mm:ss} {line}");
         _log.AppendLine(line);
 
         if (_log.Length > 60_000)

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.VisualBasic.FileIO;
 
 namespace TaiLauncher.Core;
 
@@ -40,7 +41,16 @@ public sealed class InstanceStore
     public void Delete(Instance instance)
     {
         var dir = _paths.InstanceDir(instance.Id);
-        if (Directory.Exists(dir))
+        if (!Directory.Exists(dir))
+            return;
+
+        try
+        {
+            FileSystem.DeleteDirectory(dir, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        }
+        catch
+        {
             Directory.Delete(dir, recursive: true);
+        }
     }
 }
