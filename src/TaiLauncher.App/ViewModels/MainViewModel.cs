@@ -30,6 +30,8 @@ public partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? _cts;
     private LaunchSession? _session;
 
+    private const bool UpdatesEnabled = false;
+
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
     public ObservableCollection<ModFile> Mods { get; } = new();
@@ -226,6 +228,22 @@ public partial class MainViewModel : ViewModelBase
             });
         
         _ = LoadVersionsAsync();
+        if (UpdatesEnabled)
+            _ = CheckUpdatesAsync();
+    }
+    
+    private async Task CheckUpdatesAsync()
+    {
+        try
+        {
+            var version = await Updates.CheckAsync();
+            if (version is not null)
+                Dispatcher.UIThread.Post(() => Status = $"update {version} is ready, restart to apply");
+        }
+        catch (Exception ex)
+        {
+            Dispatcher.UIThread.Post(() => AppendLog("update check failed: " + ex.Message));
+        }
     }
 
     private async Task LoadVersionsAsync()
