@@ -154,7 +154,7 @@ public sealed class GameLauncher
 		var build = builds.FirstOrDefault(b => b.IsRecommendedVersion)
 			?? builds.FirstOrDefault(b => b.IsLatestVersion)
 			?? builds.FirstOrDefault()
-			?? throw new InvalidOperationException($"get a forge version for minecraft version {instance.Version}");
+			?? throw new InvalidOperationException($"no forge build for minecraft {instance.Version}, bruv. try fabric or another version");
 
 		var installer = new ForgeInstallerVersionMapper().CreateInstaller(build);
 
@@ -166,7 +166,7 @@ public sealed class GameLauncher
 		if (options.JavaPath is null)
 		{
 			var version = await _launcher.GetVersionAsync(instance.Version, ct);
-			options.JavaPath = _launcher.GetJavaPath(version) ?? _launcher.GetDefaultJavaPath() ?? throw new InvalidOperationException("forge needs java bradar");
+			options.JavaPath = _launcher.GetJavaPath(version) ?? _launcher.GetDefaultJavaPath() ?? throw new InvalidOperationException("forge needs java, bradar. set a java path for this instance");
 		}
 
 		await installer.Install(_launcher.MinecraftPath, _launcher.GameInstaller, options);

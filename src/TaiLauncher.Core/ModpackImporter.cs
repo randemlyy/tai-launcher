@@ -37,7 +37,7 @@ public sealed class ModpackImporter
                 throw new InvalidOperationException("not a modrinth pack bru");
             
             var index = JsonSerializer.Deserialize<ModpackIndex>(File.ReadAllText(indexPath), Json)
-                ?? throw new InvalidOperationException("couldnt read modpack index");
+                ?? throw new InvalidOperationException("couldn't read the modpack index, bru");
             
             instance = new Instance
             {
@@ -88,7 +88,7 @@ public sealed class ModpackImporter
                 var bytes = await Http.GetByteArrayAsync(file.Downloads[0], ct);
 
                 if (file.Hashes.TryGetValue("sha1", out var sha) && Sha1(bytes) != sha)
-                    throw new InvalidOperationException($"hash mismatch: {file.Path}");
+                    throw new InvalidOperationException($"hash mismatch on {file.Path}, re-download it");
                 
                 await File.WriteAllBytesAsync(dest, bytes, ct);
             }
