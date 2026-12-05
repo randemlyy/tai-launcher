@@ -31,7 +31,7 @@ public partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? _cts;
     private LaunchSession? _session;
 
-    private const bool UpdatesEnabled = false;
+    private static readonly bool UpdatesEnabled = false;
 
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
