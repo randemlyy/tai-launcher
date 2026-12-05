@@ -84,7 +84,13 @@ public partial class MainViewModel : ViewModelBase
     public partial bool ConfirmModDelete { get; set; }
 
     [ObservableProperty]
-    public partial bool IsModsOpen { get; set; }
+    public partial bool IsEditOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContentTab))]
+    public partial bool IsLogsTab { get; set; }
+
+    public bool IsContentTab => !IsLogsTab;
 
     [ObservableProperty]
     public partial bool HasMods { get; set; }
@@ -99,13 +105,20 @@ public partial class MainViewModel : ViewModelBase
     private void ToggleLog() => IsLogVisible = !IsLogVisible;
 
     [RelayCommand]
-    private void ToggleMods()
+    private void ShowContent()
     {
-        if (SelectedInstance is null)
-            return;
-
+        IsLogsTab = false;
         RefreshMods();
-        IsModsOpen = !IsModsOpen;
+    }
+
+    [RelayCommand]
+    private void ShowLogs() => IsLogsTab = true;
+
+    [RelayCommand]
+    private void ToggleEdit()
+    {
+        ConfirmDelete = false;
+        IsEditOpen = !IsEditOpen;
     }
 
     [RelayCommand]
@@ -280,7 +293,7 @@ public partial class MainViewModel : ViewModelBase
             _attached.PropertyChanged += OnInstanceEdited;
         
         ConfirmDelete = false;
-        IsModsOpen = false;
+        IsEditOpen = false;
         RefreshMods();
     }
     
@@ -338,6 +351,7 @@ public partial class MainViewModel : ViewModelBase
             }
         }
 
+        IsLogsTab = true;
         IsBusy = true;
         ProgressPercent = 0;
         _log.Clear();
@@ -412,6 +426,7 @@ public partial class MainViewModel : ViewModelBase
         _store.Save(instance);
         Instances.Add(instance);
         SelectedInstance = instance;
+        IsEditOpen = true;
     }
 
     [RelayCommand]
@@ -547,6 +562,7 @@ public partial class MainViewModel : ViewModelBase
         _log.Clear();
         LogText = string.Empty;
         _cts = new CancellationTokenSource();
+        IsLogsTab = true;
 
         try
         {

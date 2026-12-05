@@ -31,6 +31,7 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="#8b909a" />
         </Style>
+
         <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#1c1e23" />
         </Style>
@@ -40,264 +41,385 @@
         <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#24262c" />
         </Style>
+
+        <Style Selector="Button.tab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="#8b909a" />
+        </Style>
+        <Style Selector="Button.tab /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#ffffff" />
+        </Style>
+        <Style Selector="Button.tab:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#ffffff" />
+        </Style>
+        <Style Selector="Button.tab.active">
+            <Setter Property="Foreground" Value="#ffffff" />
+        </Style>
+        <Style Selector="Button.tab.active /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="#ffffff" />
+        </Style>
     </Window.Styles>
 
-    <Grid ColumnDefinitions="212,1,*">
+    <Grid RowDefinitions="*,Auto">
 
-        <DockPanel Grid.Column="0">
-            <Grid DockPanel.Dock="Top" Margin="12,16,8,8" ColumnDefinitions="*,Auto">
-                <TextBlock Text="Instances"
-                           Margin="8,0,0,0"
-                           VerticalAlignment="Center"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="#8b909a" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                    <Button Content="Import"
-                            Click="ImportPack_Click"
-                            Padding="8,3"
-                            FontSize="11"
-                            IsEnabled="{Binding !IsBusy}" />
-                    <Button Content="New"
-                            Command="{Binding NewCommand}"
-                            Padding="8,3"
-                            FontSize="11" />
-                </StackPanel>
-            </Grid>
+        <Grid Grid.Row="0" ColumnDefinitions="212,1,*">
 
-            <Border DockPanel.Dock="Bottom"
-                    BorderBrush="#24262c"
-                    BorderThickness="0,1,0,0">
-                <Grid Margin="16,10" ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Username}" FontSize="13" />
-                        <TextBlock Text="Offline" FontSize="11" Foreground="#8b909a" />
-                    </StackPanel>
-                    <Button Grid.Column="1"
-                            Content="Change"
-                            Command="{Binding ChangeNameCommand}"
-                            Padding="8,3"
-                            FontSize="11"
-                            VerticalAlignment="Center" />
-                </Grid>
-            </Border>
-
-            <ListBox ItemsSource="{Binding Instances}"
-                     SelectedItem="{Binding SelectedInstance}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     Margin="8,0"
-                     Padding="0">
-                <ListBox.ItemTemplate>
-                
-                    <DataTemplate x:DataType="core:Instance">
-                        <Grid ColumnDefinitions="20,*" ColumnSpacing="10" VerticalAlignment="Center">
-                            <Border Width="20" Height="20"
-                                    CornerRadius="4"
-                                    Background="#24262c"
-                                    ClipToBounds="True">
-                                <Image Source="{Binding IconPath, Converter={StaticResource InstanceIcon}}"
-                                       Stretch="UniformToFill" />
-                            </Border>
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding Name}"
-                                       FontSize="13"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                        </Grid>
-                    </DataTemplate>
-
-                </ListBox.ItemTemplate>
-            </ListBox>
-        </DockPanel>
-
-        <Border Grid.Column="1" Background="#24262c" />
-
-        <Grid Grid.Column="2" RowDefinitions="*,Auto">
-            <ScrollViewer Grid.Row="0">
-                <StackPanel Margin="32,28" Spacing="22" MaxWidth="480" HorizontalAlignment="Left">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="3">
-                            <TextBlock Text="{Binding SelectedInstance.Name}" FontSize="17" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Status}" FontSize="11" Foreground="#8b909a" />
-                        </StackPanel>
-                        <Button Grid.Column="1"
-                                Content="Change icon"
+            <DockPanel Grid.Column="0">
+                <Grid DockPanel.Dock="Top" Margin="12,16,8,8" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Instances"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="#8b909a" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                        <Button Content="Import"
+                                Click="ImportPack_Click"
                                 Padding="8,3"
                                 FontSize="11"
-                                VerticalAlignment="Top"
-                                Click="ChangeIcon_Click" />
+                                IsEnabled="{Binding !IsBusy}" />
+                        <Button Content="New"
+                                Command="{Binding NewCommand}"
+                                Padding="8,3"
+                                FontSize="11" />
+                    </StackPanel>
+                </Grid>
+
+                <Border DockPanel.Dock="Bottom"
+                        BorderBrush="#24262c"
+                        BorderThickness="0,1,0,0">
+                    <Grid Margin="16,10" ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Username}" FontSize="13" />
+                            <TextBlock Text="Offline" FontSize="11" Foreground="#8b909a" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="Change"
+                                Command="{Binding ChangeNameCommand}"
+                                Padding="8,3"
+                                FontSize="11"
+                                VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <ListBox ItemsSource="{Binding Instances}"
+                         SelectedItem="{Binding SelectedInstance}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Margin="8,0"
+                         Padding="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:Instance">
+                            <Grid ColumnDefinitions="20,*" ColumnSpacing="10" VerticalAlignment="Center">
+                                <Border Width="20" Height="20"
+                                        CornerRadius="4"
+                                        Background="#24262c"
+                                        ClipToBounds="True">
+                                    <Image Source="{Binding IconPath, Converter={StaticResource InstanceIcon}}"
+                                           Stretch="UniformToFill" />
+                                </Border>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           FontSize="13"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <Border Grid.Column="1" Background="#24262c" />
+
+            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
+
+                <Grid Grid.Row="0" Margin="24,20,24,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Width="40" Height="40"
+                            CornerRadius="6"
+                            Background="#24262c"
+                            ClipToBounds="True">
+                        <Image Source="{Binding SelectedInstance.IconPath, Converter={StaticResource InstanceIcon}}"
+                               Stretch="UniformToFill" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectedInstance.Name}"
+                                   FontSize="17"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="{Binding SelectedInstance.Version}" FontSize="11" Foreground="#8b909a" />
+                            <TextBlock Text="·" FontSize="11" Foreground="#8b909a" />
+                            <TextBlock Text="{Binding SelectedInstance.Loader}" FontSize="11" Foreground="#8b909a" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Content="Edit"
+                                Command="{Binding ToggleEditCommand}"
+                                IsEnabled="{Binding !IsBusy}" />
+                        <Button Content="More">
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
+                                    <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button Content="Play"
+                                Classes="accent"
+                                Command="{Binding PlayCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                MinWidth="88" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Grid.Row="1" RowDefinitions="Auto,1" Margin="24,0">
+                    <StackPanel Orientation="Horizontal" Spacing="20" Margin="0,4,0,0">
+                        <StackPanel Spacing="6">
+                            <Button Content="Content"
+                                    Classes="tab"
+                                    Classes.active="{Binding IsContentTab}"
+                                    Command="{Binding ShowContentCommand}" />
+                            <Border Height="2"
+                                    CornerRadius="1"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                    IsVisible="{Binding IsContentTab}" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <Button Content="Logs"
+                                    Classes="tab"
+                                    Classes.active="{Binding IsLogsTab}"
+                                    Command="{Binding ShowLogsCommand}" />
+                            <Border Height="2"
+                                    CornerRadius="1"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                    IsVisible="{Binding IsLogsTab}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Grid.Row="1" Background="#24262c" />
+                </Grid>
+
+                <Grid x:Name="ContentPanel"
+                      Grid.Row="2"
+                      RowDefinitions="Auto,*,Auto"
+                      Margin="24,16"
+                      IsVisible="{Binding IsContentTab}">
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="Installed mods"
+                                   FontSize="11"
+                                   Foreground="#8b909a"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button Content="Add mods..."
+                                    Click="AddMods_Click"
+                                    IsEnabled="{Binding !IsBusy}" />
+                            <Button Content="Open folder"
+                                    Command="{Binding OpenModsFolderCommand}" />
+                        </StackPanel>
                     </Grid>
 
-                    <StackPanel Spacing="14" Width="300" HorizontalAlignment="Left">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Name" Classes="field" />
-                            <TextBox Text="{Binding SelectedInstance.Name}" />
-                        </StackPanel>
+                    <TextBlock Grid.Row="1"
+                               Text="No mods yet. Drop .jar files here, or add them from disk."
+                               FontSize="11"
+                               Foreground="#8b909a"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding !HasMods}" />
 
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Minecraft version" Classes="field" />
-                            <AutoCompleteBox Text="{Binding SelectedInstance.Version, Mode=TwoWay}"
-                                             ItemsSource="{Binding Versions}"
-                                             PlaceholderText="1.21.4"
-                                             FilterMode="Contains"
-                                             MinimumPrefixLength="0"
-                                             MaxDropDownHeight="240" />
-                        </StackPanel>
-                        
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Loader" Classes="field" />
-                            <ComboBox ItemsSource="{Binding LoaderOptions}"
-                                      SelectedItem="{Binding SelectedInstance.Loader}"
-                                      HorizontalAlignment="Stretch" />
-                        </StackPanel>
+                    <ListBox Grid.Row="1"
+                             ItemsSource="{Binding Mods}"
+                             SelectedItem="{Binding SelectedMod, Mode=TwoWay}"
+                             IsVisible="{Binding HasMods}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Margin="0,8">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="core:ModFile">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding State}"
+                                               FontSize="11"
+                                               Foreground="#8b909a"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Memory (MB)" Classes="field" />
-                            <ComboBox ItemsSource="{Binding RamOptions}"
-                                    SelectedItem="{Binding SelectedInstance.RamMb}"
-                                    HorizontalAlignment="Stretch" />
-                        </StackPanel>
-
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Java path" Classes="field" />
-                            <TextBox Text="{Binding SelectedInstance.JavaPath}"
-                                    PlaceholderText="Bundled runtime (leave blank)" />
-                        </StackPanel>
-
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                        <Button Content="{Binding ModToggleText}"
+                                Command="{Binding ToggleSelectedModCommand}"
+                                IsEnabled="{Binding HasSelectedMod}" />
+                        <Button Content="Delete"
+                                Command="{Binding DeleteSelectedModCommand}"
+                                IsEnabled="{Binding HasSelectedMod}"
+                                IsVisible="{Binding !ConfirmModDelete}" />
+                        <Button Content="Confirm delete"
+                                Command="{Binding DeleteSelectedModCommand}"
+                                IsVisible="{Binding ConfirmModDelete}" />
                     </StackPanel>
+                </Grid>
 
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Play"
-                                    Classes="accent"
-                                    Command="{Binding PlayCommand}"
-                                    IsEnabled="{Binding !IsBusy}"
-                                    MinWidth="88" />
-                            <Button Content="Cancel"
-                                    Command="{Binding CancelCommand}"
-                                    IsEnabled="{Binding IsBusy}" />
-                        </StackPanel>
+                <Grid Grid.Row="2"
+                      RowDefinitions="Auto,*"
+                      Margin="24,16"
+                      IsVisible="{Binding IsLogsTab}">
 
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Open folder" Command="{Binding OpenFolderCommand}" />
-                            <Button Content="Duplicate" Command="{Binding DuplicateCommand}" />
-                            <Button Content="Delete"
-                                    Command="{Binding DeleteCommand}"
-                                    IsVisible="{Binding !ConfirmDelete}" />
-                            <Button Content="Confirm delete"
-                                    Command="{Binding DeleteCommand}"
-                                    IsVisible="{Binding ConfirmDelete}" />
-                            <Button Content="Mods"
-                                    Command="{Binding ToggleModsCommand}"
-                                    IsEnabled="{Binding !IsBusy}" />
-                        </StackPanel>
-                    </StackPanel>
-
-                    <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" Height="3" IsVisible="{Binding IsBusy}" />
-                </StackPanel>
-            </ScrollViewer>
-
-            <Border Grid.Row="1" BorderBrush="#24262c" BorderThickness="0,1,0,0">
-                <StackPanel>
-                    <Button Content="Log"
-                            Command="{Binding ToggleLogCommand}"
-                            HorizontalAlignment="Left"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Padding="16,6"
-                            FontSize="11"
-                            Foreground="#8b909a" />
-                    
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="Launcher and game output"
+                                   FontSize="11"
+                                   Foreground="#8b909a"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Content="Copy"
+                                Click="CopyLog_Click" />
+                    </Grid>
 
                     <TextBox x:Name="LogBox"
+                             Grid.Row="1"
                              Text="{Binding LogText, Mode=OneWay}"
-                             IsVisible="{Binding IsLogVisible}"
-                             Height="150"
                              IsReadOnly="True"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              FontFamily="Consolas"
                              FontSize="11"
-                             Padding="16,4"
-                             Background="Transparent"
-                             BorderThickness="0"
+                             Margin="0,8,0,0"
+                             Padding="10"
+                             Background="#141519"
+                             BorderBrush="#24262c"
+                             BorderThickness="1"
+                             CornerRadius="4"
                              ScrollViewer.VerticalScrollBarVisibility="Auto" />
-                </StackPanel>
-            </Border>
+                </Grid>
+            </Grid>
         </Grid>
 
-        <Border x:Name="ModsPanel"
-                Grid.ColumnSpan="3"
-                IsVisible="{Binding IsModsOpen}"
-                Background="#141519">
-            <StackPanel Width="420"
-                        Spacing="18"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center">
-
-                <StackPanel Spacing="3">
-                    <TextBlock Text="Mods" FontSize="17" FontWeight="SemiBold" />
-                    <TextBlock Text="Drop .jar files here, or add them from disk. Fabric and Quilt load them."
-                               FontSize="11"
-                               Foreground="#8b909a"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-
-                <TextBlock Text="No mods yet."
+        <Border Grid.Row="1" BorderBrush="#24262c" BorderThickness="0,1,0,0">
+            <Grid Margin="16,6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                <TextBlock Text="{Binding Status}"
                            FontSize="11"
                            Foreground="#8b909a"
-                           IsVisible="{Binding !HasMods}" />
-
-                <ListBox ItemsSource="{Binding Mods}"
-                         SelectedItem="{Binding SelectedMod, Mode=TwoWay}"
-                         IsVisible="{Binding HasMods}"
-                         MaxHeight="280"
-                         Background="Transparent"
-                         BorderThickness="0">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="core:ModFile">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                <TextBlock Text="{Binding Name}"
-                                           FontSize="13"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding State}"
-                                           FontSize="11"
-                                           Foreground="#8b909a"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="{Binding ModToggleText}"
-                            Command="{Binding ToggleSelectedModCommand}"
-                            IsEnabled="{Binding HasSelectedMod}" />
-                    <Button Content="Delete"
-                            Command="{Binding DeleteSelectedModCommand}"
-                            IsEnabled="{Binding HasSelectedMod}"
-                            IsVisible="{Binding !ConfirmModDelete}" />
-                    <Button Content="Confirm delete"
-                            Command="{Binding DeleteSelectedModCommand}"
-                            IsVisible="{Binding ConfirmModDelete}" />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Add mods..."
-                            Classes="accent"
-                            Click="AddMods_Click" />
-                    <Button Content="Open folder"
-                            Command="{Binding OpenModsFolderCommand}" />
-                    <Button Content="Close"
-                            Command="{Binding ToggleModsCommand}" />
-                </StackPanel>
-            </StackPanel>
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <ProgressBar Grid.Column="1"
+                             Value="{Binding ProgressPercent}"
+                             Maximum="100"
+                             Width="160"
+                             Height="3"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding IsBusy}" />
+                <Button Grid.Column="2"
+                        Content="Cancel"
+                        Command="{Binding CancelCommand}"
+                        Padding="8,3"
+                        FontSize="11"
+                        IsVisible="{Binding IsBusy}" />
+            </Grid>
         </Border>
 
-        <Border Grid.ColumnSpan="3"
+        <Border Grid.RowSpan="2"
+                IsVisible="{Binding IsEditOpen}"
+                Background="#141519">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Width="380"
+                            Margin="0,40"
+                            Spacing="18"
+                            HorizontalAlignment="Center">
+
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Edit instance" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="Changes save as you type."
+                                   FontSize="11"
+                                   Foreground="#8b909a" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border Width="40" Height="40"
+                                CornerRadius="6"
+                                Background="#24262c"
+                                ClipToBounds="True">
+                            <Image Source="{Binding SelectedInstance.IconPath, Converter={StaticResource InstanceIcon}}"
+                                   Stretch="UniformToFill" />
+                        </Border>
+                        <Button Content="Change icon"
+                                Click="ChangeIcon_Click"
+                                VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Name" Classes="field" />
+                        <TextBox Text="{Binding SelectedInstance.Name}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Minecraft version" Classes="field" />
+                        <AutoCompleteBox Text="{Binding SelectedInstance.Version, Mode=TwoWay}"
+                                         ItemsSource="{Binding Versions}"
+                                         PlaceholderText="1.21.4"
+                                         FilterMode="Contains"
+                                         MinimumPrefixLength="0"
+                                         MaxDropDownHeight="240" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Loader" Classes="field" />
+                        <ComboBox ItemsSource="{Binding LoaderOptions}"
+                                  SelectedItem="{Binding SelectedInstance.Loader}"
+                                  HorizontalAlignment="Stretch" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Memory (MB)" Classes="field" />
+                        <ComboBox ItemsSource="{Binding RamOptions}"
+                                  SelectedItem="{Binding SelectedInstance.RamMb}"
+                                  HorizontalAlignment="Stretch" />
+                    </StackPanel>
+
+                    <Expander Header="Advanced" FontSize="13" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="6" Margin="0,10,0,0">
+                            <TextBlock Text="Java path" Classes="field" />
+                            <TextBox Text="{Binding SelectedInstance.JavaPath}"
+                                     PlaceholderText="Bundled runtime (leave blank)" />
+                        </StackPanel>
+                    </Expander>
+
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Delete instance"
+                                    Command="{Binding DeleteCommand}"
+                                    IsVisible="{Binding !ConfirmDelete}" />
+                            <Button Content="Confirm delete"
+                                    Command="{Binding DeleteCommand}"
+                                    IsVisible="{Binding ConfirmDelete}" />
+                        </StackPanel>
+                        <Button Grid.Column="2"
+                                Content="Done"
+                                Classes="accent"
+                                Command="{Binding ToggleEditCommand}"
+                                MinWidth="88" />
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Border Grid.RowSpan="2"
                 IsVisible="{Binding IsSettingUp}"
                 Background="#141519">
             <StackPanel Width="300"

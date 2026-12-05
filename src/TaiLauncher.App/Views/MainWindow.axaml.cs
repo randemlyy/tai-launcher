@@ -1,6 +1,7 @@
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using TaiLauncher.App.ViewModels;
@@ -16,9 +17,9 @@ public partial class MainWindow : Window
 
         LogBox.TextChanged += (_, _) => LogBox.CaretIndex = LogBox.Text?.Length ?? 0;
 
-        DragDrop.SetAllowDrop(ModsPanel, true);
-        DragDrop.AddDragOverHandler(ModsPanel, Mods_DragOver);
-        DragDrop.AddDropHandler(ModsPanel, Mods_Drop);
+        DragDrop.SetAllowDrop(ContentPanel, true);
+        DragDrop.AddDragOverHandler(ContentPanel, Mods_DragOver);
+        DragDrop.AddDropHandler(ContentPanel, Mods_Drop);
     }
 
     private async void AddMods_Click(object? sender, RoutedEventArgs e)
@@ -82,6 +83,17 @@ public partial class MainWindow : Window
             return;
 
         viewModel.ImportMods(files.Select(file => file.TryGetLocalPath()));
+    }
+
+    private async void CopyLog_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel)
+            return;
+        
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+
+        if (clipboard is not null)
+            await clipboard.SetTextAsync(viewModel.LogText);
     }
 
     private async void ChangeIcon_Click(object? sender, RoutedEventArgs e)
