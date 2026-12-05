@@ -20,6 +20,10 @@
 
     <Window.Resources>
         <converters:InstanceIconConverter x:Key="InstanceIcon" />
+        <x:Double x:Key="ListBoxItemSelectionIndicatorWidth">2</x:Double>
+        <x:Double x:Key="ListBoxItemSelectionIndicatorHeight">18</x:Double>
+        <Thickness x:Key="ListBoxItemFluentPadding">8,0</Thickness>
+        <x:Double x:Key="ListBoxItemMinHeight">32</x:Double>
     </Window.Resources>
 
     <Window.Styles>
@@ -27,8 +31,14 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="#8b909a" />
         </Style>
-        <Style Selector="ListBoxItem">
-            <Setter Property="Padding" Value="8,6" />
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#1c1e23" />
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#24262c" />
+        </Style>
+        <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#24262c" />
         </Style>
     </Window.Styles>
 
@@ -79,22 +89,24 @@
                      Margin="8,0"
                      Padding="0">
                 <ListBox.ItemTemplate>
+                
                     <DataTemplate x:DataType="core:Instance">
-                        <Grid ColumnDefinitions="20,*" ColumnSpacing="10">
+                        <Grid ColumnDefinitions="20,*" ColumnSpacing="10" VerticalAlignment="Center">
                             <Border Width="20" Height="20"
                                     CornerRadius="4"
                                     Background="#24262c"
-                                    ClipToBounds="True"
-                                    VerticalAlignment="Center">
+                                    ClipToBounds="True">
                                 <Image Source="{Binding IconPath, Converter={StaticResource InstanceIcon}}"
                                        Stretch="UniformToFill" />
                             </Border>
-                            <StackPanel Grid.Column="1" Spacing="1">
-                                <TextBlock Text="{Binding Name}" FontSize="13" />
-                                <TextBlock Text="{Binding Version}" FontSize="11" Foreground="#8b909a" />
-                            </StackPanel>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Name}"
+                                       FontSize="13"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
                         </Grid>
                     </DataTemplate>
+
                 </ListBox.ItemTemplate>
             </ListBox>
         </DockPanel>
