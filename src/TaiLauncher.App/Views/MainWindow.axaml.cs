@@ -18,31 +18,34 @@ public partial class MainWindow : Window
         LogBox.TextChanged += (_, _) => LogBox.CaretIndex = LogBox.Text?.Length ?? 0;
 
         DragDrop.SetAllowDrop(ContentPanel, true);
-        DragDrop.AddDragOverHandler(ContentPanel, Mods_DragOver);
-        DragDrop.AddDropHandler(ContentPanel, Mods_Drop);
+        DragDrop.AddDragOverHandler(ContentPanel, Content_DragOver);
+        DragDrop.AddDropHandler(ContentPanel, Content_Drop);
     }
 
-    private async void AddMods_Click(object? sender, RoutedEventArgs e)
+    private async void AddFiles_Click(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is not MainViewModel viewModel)
+            return;
+
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null)
             return;
 
+        var type = viewModel.SelectedType;
+
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Add mods",
+            Title = $"Add {type.Label().ToLowerInvariant()}",
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("Mods")
-                {
-                    Patterns = ["*.jar"],
-                },
+                type == ContentType.Mod
+                    ? new FilePickerFileType("Mods") { Patterns = ["*.jar"] }
+                    : new FilePickerFileType("Resource packs and shaders") { Patterns = ["*.zip"] },
             ],
         });
 
-        if (DataContext is MainViewModel viewModel)
-            viewModel.ImportMods(files.Select(file => file.TryGetLocalPath()));
+        viewModel.ImportFiles(files.Select(file => file.TryGetLocalPath()));
     }
 
     private async void ImportPack_Click(object? sender, RoutedEventArgs e)
@@ -71,10 +74,10 @@ public partial class MainWindow : Window
             await vm.ImportPack(files[0].TryGetLocalPath());
     }
 
-    private void Mods_DragOver(object? sender, DragEventArgs e) =>
+    private void Content_DragOver(object? sender, DragEventArgs e) =>
         e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
 
-    private void Mods_Drop(object? sender, DragEventArgs e)
+    private void Content_Drop(object? sender, DragEventArgs e)
     {
         if (DataContext is not MainViewModel viewModel)
             return;
@@ -82,7 +85,7 @@ public partial class MainWindow : Window
         if (e.DataTransfer.TryGetFiles() is not { } files)
             return;
 
-        viewModel.ImportMods(files.Select(file => file.TryGetLocalPath()));
+        viewModel.ImportFiles(files.Select(file => file.TryGetLocalPath()));
     }
 
     private async void CopyLog_Click(object? sender, RoutedEventArgs e)

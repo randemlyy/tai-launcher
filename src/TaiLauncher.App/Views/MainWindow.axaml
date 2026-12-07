@@ -66,6 +66,9 @@
         <Style Selector="Button.tab.active">
             <Setter Property="Foreground" Value="#ffffff" />
         </Style>
+        <Style Selector="Button.subtab">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
         <Style Selector="Button.tab.active /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Foreground" Value="#ffffff" />
         </Style>
@@ -213,41 +216,74 @@
 
                 <Grid x:Name="ContentPanel"
                       Grid.Row="2"
-                      RowDefinitions="Auto,*,Auto"
+                      RowDefinitions="Auto,Auto,*,Auto"
                       Margin="24,16"
                       IsVisible="{Binding IsContentTab}">
 
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Installed mods"
+                        <TextBlock Text="Installed content"
                                    FontSize="11"
                                    Foreground="#8b909a"
                                    VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                            <Button Content="Add mods..."
-                                    Click="AddMods_Click"
+                            <Button Content="Add files..."
+                                    Click="AddFiles_Click"
                                     IsEnabled="{Binding !IsBusy}" />
                             <Button Content="Open folder"
-                                    Command="{Binding OpenModsFolderCommand}" />
+                                    Command="{Binding OpenContentFolderCommand}" />
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Grid.Row="1"
-                               Text="No mods yet. Drop .jar files here, or add them from disk."
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="20" Margin="0,12,0,0">
+                        <StackPanel Spacing="6">
+                            <Button Content="Mods"
+                                    Classes="tab subtab"
+                                    Classes.active="{Binding IsModSelected}"
+                                    Command="{Binding ShowModsCommand}" />
+                            <Border Height="2"
+                                    CornerRadius="1"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                    IsVisible="{Binding IsModSelected}" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <Button Content="Resource packs"
+                                    Classes="tab subtab"
+                                    Classes.active="{Binding IsPackSelected}"
+                                    Command="{Binding ShowPacksCommand}" />
+                            <Border Height="2"
+                                    CornerRadius="1"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                    IsVisible="{Binding IsPackSelected}" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <Button Content="Shaders"
+                                    Classes="tab subtab"
+                                    Classes.active="{Binding IsShaderSelected}"
+                                    Command="{Binding ShowShadersCommand}" />
+                            <Border Height="2"
+                                    CornerRadius="1"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                    IsVisible="{Binding IsShaderSelected}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="2"
+                               Text="{Binding EmptyText}"
                                FontSize="11"
                                Foreground="#8b909a"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               IsVisible="{Binding !HasMods}" />
+                               IsVisible="{Binding !HasFiles}" />
 
-                    <ListBox Grid.Row="1"
-                             ItemsSource="{Binding Mods}"
-                             SelectedItem="{Binding SelectedMod, Mode=TwoWay}"
-                             IsVisible="{Binding HasMods}"
+                    <ListBox Grid.Row="2"
+                             ItemsSource="{Binding ContentFiles}"
+                             SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
+                             IsVisible="{Binding HasFiles}"
                              Background="Transparent"
                              BorderThickness="0"
                              Margin="0,8">
                         <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="core:ModFile">
+                            <DataTemplate x:DataType="core:ContentFile">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                     <TextBlock Text="{Binding Name}"
                                                FontSize="13"
@@ -263,17 +299,17 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
-                        <Button Content="{Binding ModToggleText}"
-                                Command="{Binding ToggleSelectedModCommand}"
-                                IsEnabled="{Binding HasSelectedMod}" />
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+                        <Button Content="{Binding ToggleText}"
+                                Command="{Binding ToggleSelectedFileCommand}"
+                                IsEnabled="{Binding HasSelectedFile}" />
                         <Button Content="Delete"
-                                Command="{Binding DeleteSelectedModCommand}"
-                                IsEnabled="{Binding HasSelectedMod}"
-                                IsVisible="{Binding !ConfirmModDelete}" />
+                                Command="{Binding DeleteSelectedFileCommand}"
+                                IsEnabled="{Binding HasSelectedFile}"
+                                IsVisible="{Binding !ConfirmFileDelete}" />
                         <Button Content="Confirm delete"
-                                Command="{Binding DeleteSelectedModCommand}"
-                                IsVisible="{Binding ConfirmModDelete}" />
+                                Command="{Binding DeleteSelectedFileCommand}"
+                                IsVisible="{Binding ConfirmFileDelete}" />
                     </StackPanel>
                 </Grid>
 

@@ -24,7 +24,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly StringBuilder _log = new();
     private readonly SettingsStore _settingsStore;
     private readonly LauncherSettings _settings;
-    private readonly ModStore _mods;
+    private readonly ContentStore _content;
     private readonly StreamWriter? _logFile;
     private readonly ModpackImporter _packs;
     private Instance? _attached;
@@ -35,7 +35,7 @@ public partial class MainViewModel : ViewModelBase
 
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
-    public ObservableCollection<ModFile> Mods { get; } = new();
+    public ObservableCollection<ContentFile> ContentFiles { get; } = new();
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
@@ -76,12 +76,12 @@ public partial class MainViewModel : ViewModelBase
     public partial bool IsLogVisible { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModToggleText))]
-    [NotifyPropertyChangedFor(nameof(HasSelectedMod))]
-    public partial ModFile? SelectedMod { get; set; }
+    [NotifyPropertyChangedFor(nameof(ToggleText))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedFile))]
+    public partial ContentFile? SelectedFile { get; set; }
 
     [ObservableProperty]
-    public partial bool ConfirmModDelete { get; set; }
+    public partial bool ConfirmFileDelete { get; set; }
 
     [ObservableProperty]
     public partial bool IsEditOpen { get; set; }
@@ -93,10 +93,22 @@ public partial class MainViewModel : ViewModelBase
     public bool IsContentTab => !IsLogsTab;
 
     [ObservableProperty]
-    public partial bool HasMods { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsModSelected))]
+    [NotifyPropertyChangedFor(nameof(IsPackSelected))]
+    [NotifyPropertyChangedFor(nameof(IsShaderSelected))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial ContentType SelectedType { get; set; } = ContentType.Mod;
 
-    public bool HasSelectedMod => SelectedMod is not null;
-    public string ModToggleText => SelectedMod?.IsEnabled == true ? "Disable" : "Enable";
+    public bool IsModSelected => SelectedType == ContentType.Mod;
+    public bool IsPackSelected => SelectedType == ContentType.ResourcePack;
+    public bool IsShaderSelected => SelectedType == ContentType.Shader;
+    public string EmptyText => SelectedType.EmptyText();
+
+    [ObservableProperty]
+    public partial bool HasFiles { get; set; }
+
+    public bool HasSelectedFile => SelectedFile is not null;
+    public string ToggleText => SelectedFile?.IsEnabled == true ? "Disable" : "Enable";
 
     [ObservableProperty]
     public partial bool ConfirmDelete { get; set; }
@@ -108,7 +120,7 @@ public partial class MainViewModel : ViewModelBase
     private void ShowContent()
     {
         IsLogsTab = false;
-        RefreshMods();
+        RefreshContent();
     }
 
     [RelayCommand]
@@ -122,46 +134,55 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ToggleSelectedMod()
+    private void ShowMods() => SelectedType = ContentType.Mod;
+
+    [RelayCommand]
+    private void ShowPacks() => SelectedType = ContentType.ResourcePack;
+
+    [RelayCommand]
+    private void ShowShaders() => SelectedType = ContentType.Shader;
+
+    [RelayCommand]
+    private void ToggleSelectedFile()
     {
-        if (SelectedMod is null)
+        if (SelectedFile is null)
             return;
 
-        var name = SelectedMod.Name;
-        _mods.SetEnabled(SelectedMod, !SelectedMod.IsEnabled);
-        RefreshMods();
-        SelectedMod = Mods.FirstOrDefault(mod => mod.Name == name);
+        var name = SelectedFile.Name;
+        _content.SetEnabled(SelectedFile, !SelectedFile.IsEnabled);
+        RefreshContent();
+        SelectedFile = ContentFiles.FirstOrDefault(file => file.Name == name);
     }
 
     [RelayCommand]
-    private void DeleteSelectedMod()
+    private void DeleteSelectedFile()
     {
-        if (SelectedMod is null)
+        if (SelectedFile is null)
             return;
 
-        if (!ConfirmModDelete)
+        if (!ConfirmFileDelete)
         {
-            ConfirmModDelete = true;
+            ConfirmFileDelete = true;
             return;
         }
 
-        _mods.Delete(SelectedMod);
-        RefreshMods();
+        _content.Delete(SelectedFile);
+        RefreshContent();
     }
 
     [RelayCommand]
-    private void OpenModsFolder()
+    private void OpenContentFolder()
     {
         if (SelectedInstance is null)
             return;
 
-        var dir = _paths.InstanceMods(SelectedInstance.Id);
+        var dir = _paths.InstanceContent(SelectedInstance.Id, SelectedType);
         Directory.CreateDirectory(dir);
 
         Process.Start(new ProcessStartInfo
         {
             FileName = dir,
-            UseShellExecute = true,
+            UseShellExecute = true
         });
     }
 
@@ -205,7 +226,7 @@ public partial class MainViewModel : ViewModelBase
         IsSettingUp = !HasAccount;
 
         _store = new InstanceStore(paths);
-        _mods = new ModStore(paths);
+        _content = new ContentStore(paths);
         _launcher = new GameLauncher(paths);
 
         _packs = new ModpackImporter(paths, _store);
@@ -294,10 +315,12 @@ public partial class MainViewModel : ViewModelBase
         
         ConfirmDelete = false;
         IsEditOpen = false;
-        RefreshMods();
+        RefreshContent();
     }
     
-    partial void OnSelectedModChanged(ModFile? value) => ConfirmModDelete = false;
+    partial void OnSelectedFileChanged(ContentFile? value) => ConfirmFileDelete = false;
+
+    partial void OnSelectedTypeChanged(ContentType value) => RefreshContent();
 
     private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
     {
@@ -529,26 +552,34 @@ public partial class MainViewModel : ViewModelBase
         SelectedInstance.IconPath = dest;
     }
 
-    public void ImportMods(IEnumerable<string?> paths)
+    public void ImportFiles(IEnumerable<string?> paths)
     {
-        if (SelectedInstance is null || IsBusy)
+        var list = paths.Where(path => !string.IsNullOrWhiteSpace(path)).ToList();
+
+        if (SelectedInstance is null || IsBusy || list.Count == 0)
             return;
 
         var count = 0;
 
-        foreach (var path in paths)
+        foreach (var path in list)
         {
-            if (path is null || !path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+            if (path is null || !File.Exists(path) || !SelectedType.Accepts(path))
                 continue;
 
-            _mods.Import(SelectedInstance.Id, path);
+            _content.Import(SelectedInstance.Id, SelectedType, path);
             count++;
         }
 
         if (count == 0)
+        {
+            Status = SelectedType == ContentType.Mod
+                ? "that isn't a .jar, mods must be .jar files"
+                : "that isn't a .zip, packs and shaders must be .zip files";
             return;
+        }
 
-        RefreshMods();
+        Status = $"added {count} file{(count == 1 ? "" : "s")}";
+        RefreshContent();
     }
 
     public async Task ImportPack(string? path)
@@ -589,15 +620,15 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    private void RefreshMods()
+    private void RefreshContent()
     {
-        Mods.Clear();
-        SelectedMod = null;
+        ContentFiles.Clear();
+        SelectedFile = null;
 
         if (SelectedInstance is not null)
-            foreach (var mod in _mods.List(SelectedInstance.Id))
-                Mods.Add(mod);
+            foreach (var file in _content.List(SelectedInstance.Id, SelectedType))
+                ContentFiles.Add(file);
 
-        HasMods = Mods.Count > 0;
+        HasFiles = ContentFiles.Count > 0;
     }
 }

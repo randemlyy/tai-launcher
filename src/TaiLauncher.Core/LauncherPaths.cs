@@ -20,6 +20,8 @@ public sealed class LauncherPaths
     public string InstanceDir(string id) => Path.Combine(Instances, id);
     public string InstanceGame(string id) => Path.Combine(InstanceDir(id), "game");
 
-    public string InstanceMods(string id) => Path.Combine(InstanceGame(id), "mods");
+    public string InstanceContent(string id, ContentType type) =>
+        Path.Combine(InstanceGame(id), type.Folder());
 
+    public string InstanceMods(string id) => InstanceContent(id, ContentType.Mod);
 }
