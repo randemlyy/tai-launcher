@@ -114,16 +114,28 @@ public sealed class ModrinthClient : IDisposable
         return path;
     }
 
-    public async Task<IReadOnlyDictionary<string, ModrinthVersion>> CheckUpdatesAsync(IEnumerable<string> sha1, CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<string, ModrinthVersion>> CheckUpdatesAsync(IEnumerable<string> sha1, string? loader, string? gameVersion ,CancellationToken ct = default)
     {
         var hashes = sha1.Where(hash => !string.IsNullOrWhiteSpace(hash)).Distinct().ToList();
 
         if (hashes.Count == 0)
             return new Dictionary<string, ModrinthVersion>();
 
-        using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files/update", new { hashes, algorithm = "sha1" }, ct);
-        response.EnsureSuccessStatusCode();
+        var body = new Dictionary<string, object>
+        {
+            ["hashes"] = hashes,
+            ["algoritm"] = "sha1",
+        };
 
+        if (!string.IsNullOrWhiteSpace(loader))
+            body["loaders"] = new[] { loader };
+        
+        if (!string.IsNullOrWhiteSpace(gameVersion))
+            body["game_versions"] = new[] { gameVersion };
+
+        using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files/update", body, ct);
+        response.EnsureSuccessStatusCode();
+        
         return await response.Content.ReadFromJsonAsync<Dictionary<string, ModrinthVersion>>(ct)
             ?? new Dictionary<string, ModrinthVersion>();
     }

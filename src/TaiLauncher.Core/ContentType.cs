@@ -43,4 +43,11 @@ public static class ContentTypeExtensions
         
         return type.Accepts(baseName);
     }
+
+    public static string ProjectType(this ContentType type) => type switch
+    {
+        ContentType.ResourcePack => "resourcepack",
+        ContentType.Shader => "shader",
+        _ => "mod",
+    };
 }

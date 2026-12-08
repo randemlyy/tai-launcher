@@ -25,10 +25,13 @@ public partial class MainViewModel : ViewModelBase
     private readonly SettingsStore _settingsStore;
     private readonly LauncherSettings _settings;
     private readonly ContentStore _content;
+    private readonly ModrinthClient _modrinth;
     private readonly StreamWriter? _logFile;
     private readonly ModpackImporter _packs;
     private Instance? _attached;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _updatesCts;
+
     private LaunchSession? _session;
 
     private static readonly bool UpdatesEnabled = false;
@@ -36,14 +39,13 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
     public ObservableCollection<ContentFile> ContentFiles { get; } = new();
+    public ObservableCollection<ModrinthSearchHit> SearchResults { get; } = new();
+    public ObservableCollection<ContentRow> ContentFiles { get; } = new();
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
     public string[] LoaderOptions { get; } = ["Vanilla", "Fabric", "Quilt", "Forge", "NeoForge"];
     
-    [ObservableProperty]
-    public partial Instance? SelectedInstance { get; set; }
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAccount))]
     [NotifyPropertyChangedFor(nameof(SetupButtonText))]
@@ -62,9 +64,6 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string Status { get; set; } = "Ready";
-
-    [ObservableProperty]
-    public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
     public partial double ProgressPercent { get; set; }
@@ -93,9 +92,24 @@ public partial class MainViewModel : ViewModelBase
     public bool IsContentTab => !IsLogsTab;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInstance))]
+    [NotifyPropertyChangedFor(nameof(SearchContext))]
+    public partial Instance? SelectedInstance { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToggleText))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedFile))]
+    public partial ContentRow? SelectedFile { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanInstall))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsModSelected))]
     [NotifyPropertyChangedFor(nameof(IsPackSelected))]
     [NotifyPropertyChangedFor(nameof(IsShaderSelected))]
+    [NotifyPropertyChangedFor(nameof(SearchContext))]
     [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial ContentType SelectedType { get; set; } = ContentType.Mod;
 
@@ -108,7 +122,36 @@ public partial class MainViewModel : ViewModelBase
     public partial bool HasFiles { get; set; }
 
     public bool HasSelectedFile => SelectedFile is not null;
-    public string ToggleText => SelectedFile?.IsEnabled == true ? "Disable" : "Enable";
+    public string ToggleText => SelectedFile?.File.IsEnabled == true ? "Disable" : "Enable";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInstalledMode))]
+    public partial bool IsBrowse { get; set; }
+
+    public bool IsInstalledMode => !IsBrowse;
+    public bool HasInstance => SelectedInstance is not null;
+    public string SearchContext => SelectedInstance is null
+        ? ""
+        : SelectedType == ContentType.Mod
+            ? $"{SelectedInstance.Loader} {SelectedInstance.Version}"
+            : SelectedInstance.Version;
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsSearching { get; set;}
+
+    [ObservableProperty]
+    public partial bool HasResults { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedHit))]
+    [NotifyPropertyChangedFor(nameof(CanInstall))]
+    public partial ModrinthSearchHit? SelectedHit { get; set; }
+
+    public bool HasSelectedHit => SelectedHit is not null;
+    public bool CanInstall => HasSelectedHit && !IsBusy;
 
     [ObservableProperty]
     public partial bool ConfirmDelete { get; set; }
@@ -120,7 +163,11 @@ public partial class MainViewModel : ViewModelBase
     private void ShowContent()
     {
         IsLogsTab = false;
-        RefreshContent();
+        
+        if (IsBrowse)
+            _ = Search();
+        else
+            RefreshContent();
     }
 
     [RelayCommand]
@@ -143,15 +190,162 @@ public partial class MainViewModel : ViewModelBase
     private void ShowShaders() => SelectedType = ContentType.Shader;
 
     [RelayCommand]
+    private void ShowInstalled()
+    {
+        IsBrowse = false;
+        RefreshContent();
+    }
+
+    [RelayCommand]
+    private void ShowBrowse()
+    {
+        if (SelectedInstance is null)
+        {
+            Status = "pick an instance before browsing";
+            return;
+        }
+
+        IsBrowse = true;
+        _ = Search();
+    }
+
+    [RelayCommand]
+    private async Task Search()
+    {
+        if (SelectedInstance is null || IsSearching || IsBusy)
+            return;
+
+        IsSearching = true;
+
+        try
+        {
+            var text = SearchText.Trim();
+            Status = text.Length == 0 ? "loading popular picks..." : $"searching for {text}...";
+
+            var results = await _modrinth.SearchAsync(new ModrinthSearchQuery
+            {
+                Text = text,
+                ProjectType = SelectedType.ProjectType(),
+                Loader = SelectedType == ContentType.Mod ? LoaderSlug(SelectedInstance.Loader) : null,
+                GameVersion = SelectedInstance.Version,
+                Index = text.Length == 0 ? "downloads" : "relevance",
+                Limit = 20,
+            });
+
+            SearchResults.Clear();
+            SelectedHit = null;
+
+            foreach (var hit in results)
+                SearchResults.Add(hit);
+
+            HasResults = SearchResults.Count > 0;
+            Status = !HasResults
+                ? "nothing matched, try fewer words"
+                : SearchResults.Count == 1 ? "1 result" : $"{SearchResults.Count} results";
+        }
+        catch (Exception ex)
+        {
+            Status = "Modrinth didn't answer, try again";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsSearching = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task InstallSelected()
+    {
+        if (SelectedHit is null || SelectedInstance is null || IsBusy)
+            return;
+
+        var hit = SelectedHit;
+        var instance = SelectedInstance;
+        var type = SelectedType;
+        var loader = type == ContentType.Mod ? LoaderSlug(instance.Loader) : null;
+
+        if (type == ContentType.Mod && loader is null)
+        {
+            Status = "this instance is Vanilla, mods need Fabric, Forge, Quilt or NeoForge";
+            return;
+        }
+
+        IsBusy = true;
+        ProgressPercent = 0;
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            Status = $"finding {hit.Title}...";
+
+            var versions = await _modrinth.GetVersionsAsync(hit.ProjectId, loader, instance.Version, _cts.Token);
+            var latest = versions.OrderByDescending(version => version.VersionType == "release").ThenByDescending(version => version.DatePublished).FirstOrDefault();
+
+            if (latest is null)
+            {
+                Status = $"no {instance.Version} build of {hit.Title}, try another version";
+                return;
+            }
+
+            var plan = await _modrinth.ResolveAsync(latest, loader, instance.Version, _cts.Token);
+            var dir = _paths.InstanceContent(instance.Id, type);
+            var done = 0;
+
+            foreach (var version in plan)
+            {
+                done++;
+                Status = $"installing {version.Name} ({done}/{plan.Count})";
+
+                var index = done - 1;
+                var progress = new Progress<double>(percent => ProgressPercent = (index + percent / 100) * 100 / plan.Count);
+
+                await _modrinth.DownloadAsync(version, dir, progress, _cts.Token);
+            }
+
+            RefreshContent();
+
+            Status = plan.Count == 1
+                ? $"installed {latest.Name}"
+                : $"installed {latest.Name} + {plan.Count - 1} {(plan.Count == 2 ? "dependency" : "dependencies")}";
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            Status = $"could not install {hit.Title}, try again";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressPercent = 0;
+            _cts.Dispose();
+            _cts = null;
+        }
+    }
+
+    private static string? LoaderSlug(string loader) => loader switch
+    {
+        "Fabric" => "fabric",
+        "Quilt" => "quilt",
+        "Forge" => "forge",
+        "NeoForge" => "neoforge",
+        _ => null,
+    };
+
+    [RelayCommand]
     private void ToggleSelectedFile()
     {
         if (SelectedFile is null)
             return;
 
         var name = SelectedFile.Name;
-        _content.SetEnabled(SelectedFile, !SelectedFile.IsEnabled);
+        _content.SetEnabled(SelectedFile.File, !SelectedFile.File.IsEnabled);
         RefreshContent();
-        SelectedFile = ContentFiles.FirstOrDefault(file => file.Name == name);
+        SelectedFile = ContentFiles.FirstOrDefault(row => row.Name == name);
     }
 
     [RelayCommand]
@@ -166,7 +360,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        _content.Delete(SelectedFile);
+        _content.Delete(SelectedFile.File);
         RefreshContent();
     }
 
@@ -227,6 +421,7 @@ public partial class MainViewModel : ViewModelBase
 
         _store = new InstanceStore(paths);
         _content = new ContentStore(paths);
+        _modrinth = new ModrinthClient();
         _launcher = new GameLauncher(paths);
 
         _packs = new ModpackImporter(paths, _store);
@@ -315,17 +510,34 @@ public partial class MainViewModel : ViewModelBase
         
         ConfirmDelete = false;
         IsEditOpen = false;
-        RefreshContent();
+        
+        if (value is null)
+            IsBrowse = false;
+
+        if (IsBrowse)
+            _ = Search();
+        else
+            RefreshContent();
     }
     
     partial void OnSelectedFileChanged(ContentFile? value) => ConfirmFileDelete = false;
 
-    partial void OnSelectedTypeChanged(ContentType value) => RefreshContent();
+    partial void OnSelectedTypeChanged(ContentType value)
+    {
+        if (IsBrowse)
+            _ = Search();
+
+        else
+            RefreshContent();
+    }
 
     private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is Instance instance)
             _store.Save(instance);
+
+        if (e.PropertyName is nameof(Instance.Version) or nameof(Instance.Loader))
+            OnPropertyChanged(nameof(SearchContext));
     }
 
     private StreamWriter? OpenLogFile()
@@ -627,8 +839,62 @@ public partial class MainViewModel : ViewModelBase
 
         if (SelectedInstance is not null)
             foreach (var file in _content.List(SelectedInstance.Id, SelectedType))
-                ContentFiles.Add(file);
+                ContentFiles.Add(new ContentRow(file));
 
         HasFiles = ContentFiles.Count > 0;
+
+        if (!IsBrowse)
+            _ = CheckContentUpdatesAsync();
+    }
+
+    private async Task CheckContentUpdatesAsync()
+    {
+        _updatesCts?.Cancel();
+        _updatesCts?.Dispose();
+        _updatesCts = null;
+
+        if (SelectedInstance is not { } instance || ContentFiles.Count == 0)
+            return;
+        
+        var type = SelectedType;
+        var loader = type == ContentType.Mod ? LoaderSlug(instance.Loader) : null;
+        var rows = ContentFiles.ToList();
+        var cts = new CancellationTokenSource();
+        _updatesCts = cts;
+
+        try
+        {
+            var byPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var row in rows)
+                byPath[row.File.FilePath] = await Task.Run(() => ModrinthClient.Sha1Async(row.File.FilePath, cts.Token), cts.Token);
+            
+            var updates = await _modrinth.CheckUpdatesAsync(byPath.Values, loader, instance.Version, cts.Token);
+
+            if (cts.IsCancellationRequested || SelectedInstance?.Id != instance.Id || SelectedType != type)
+                return;
+            
+            foreach (var row in rows)
+            {
+                if (!byPath.TryGetValue(row.File.FilePath, out var hash))
+                    continue;
+                
+                if (!updates.TryGetValue(hash, out var version))
+                    continue;
+                
+                var current = version.Files.Any(file => string.Equals(file.Hashes.Sha1, hash,  StringComparison.OrdinalIgnoreCase));
+
+                row.Update = current ? null : version;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            
+        }
+        catch (Exception ex)
+        {
+            AppendLog("couldnt check updates: " + ex.Message);
+        }
+
     }
 }

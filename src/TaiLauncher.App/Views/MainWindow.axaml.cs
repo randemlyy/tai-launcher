@@ -48,6 +48,17 @@ public partial class MainWindow : Window
         viewModel.ImportFiles(files.Select(file => file.TryGetLocalPath()));
     }
 
+    private void SearchBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+
+        if (DataContext is MainViewModel viewModel)
+            viewModel.SearchCommand.Execute(null);
+
+        e.Handled = true;
+    }
+
     private async void ImportPack_Click(object? sender, RoutedEventArgs e)
     {
         var top = TopLevel.GetTopLevel(this);

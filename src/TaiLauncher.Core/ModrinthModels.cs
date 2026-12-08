@@ -44,6 +44,17 @@ public sealed class ModrinthSearchHit
 
     [JsonPropertyName("icon_url")]
     public string? IconUrl { get; init; }
+
+    [JsonIgnore]
+    public string DownloadsText => Downloads switch
+    {
+        >= 1_000_000 => $"{Downloads / 1_000_000.0:0.#}M",
+        >= 1_000 => $"{Downloads / 1_000.0:0.#}K",
+        _ => Downloads.ToString(),
+    };
+
+    [JsonIgnore]
+    public string UpdatedText => DateModified.LocalDateTime.ToString("MMM d, yyyy");
 }
 
 public sealed class ModrinthVersion

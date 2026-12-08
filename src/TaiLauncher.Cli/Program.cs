@@ -125,7 +125,7 @@ static async Task Modrinth(string[] args, LauncherPaths paths)
             foreach (var file in files)
                 byHash[await ModrinthClient.Sha1Async(file)] = file;
 
-            var updates = await client.CheckUpdatesAsync(byHash.Keys);
+            var updates = await client.CheckUpdatesAsync(byHash.Keys, null, null);
 
             foreach (var (hash, version) in updates)
                 Console.WriteLine($"{Path.GetFileName(byHash[hash])} -> {version.VersionNumber}");

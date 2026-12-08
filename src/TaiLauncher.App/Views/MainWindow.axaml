@@ -214,21 +214,41 @@
                     <Border Grid.Row="1" Background="#24262c" />
                 </Grid>
 
-                <Grid x:Name="ContentPanel"
+                                <Grid x:Name="ContentPanel"
                       Grid.Row="2"
-                      RowDefinitions="Auto,Auto,*,Auto"
+                      RowDefinitions="Auto,Auto,Auto,*,Auto"
                       Margin="24,16"
                       IsVisible="{Binding IsContentTab}">
 
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Installed content"
-                                   FontSize="11"
-                                   Foreground="#8b909a"
-                                   VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Spacing="20">
+                            <StackPanel Spacing="6">
+                                <Button Content="Installed"
+                                        Classes="tab subtab"
+                                        Classes.active="{Binding IsInstalledMode}"
+                                        Command="{Binding ShowInstalledCommand}" />
+                                <Border Height="2"
+                                        CornerRadius="1"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                        IsVisible="{Binding IsInstalledMode}" />
+                            </StackPanel>
+                            <StackPanel Spacing="6">
+                                <Button Content="Browse"
+                                        Classes="tab subtab"
+                                        Classes.active="{Binding IsBrowse}"
+                                        Command="{Binding ShowBrowseCommand}"
+                                        IsEnabled="{Binding HasInstance}" />
+                                <Border Height="2"
+                                        CornerRadius="1"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                        IsVisible="{Binding IsBrowse}" />
+                            </StackPanel>
+                        </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                             <Button Content="Add files..."
                                     Click="AddFiles_Click"
-                                    IsEnabled="{Binding !IsBusy}" />
+                                    IsEnabled="{Binding !IsBusy}"
+                                    IsVisible="{Binding IsInstalledMode}" />
                             <Button Content="Open folder"
                                     Command="{Binding OpenContentFolderCommand}" />
                         </StackPanel>
@@ -267,39 +287,106 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <TextBlock Grid.Row="2"
-                               Text="{Binding EmptyText}"
-                               FontSize="11"
-                               Foreground="#8b909a"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding !HasFiles}" />
+                    <Grid Grid.Row="2"
+                          ColumnDefinitions="*,Auto,Auto"
+                          ColumnSpacing="8"
+                          Margin="0,12,0,0"
+                          IsVisible="{Binding IsBrowse}"
+                          IsEnabled="{Binding !IsBusy}">
+                        <TextBox x:Name="SearchBox"
+                                 Text="{Binding SearchText, Mode=TwoWay}"
+                                 PlaceholderText="Search Modrinth"
+                                 KeyDown="SearchBox_KeyDown" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding SearchContext}"
+                                   FontSize="11"
+                                   Foreground="#8b909a"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="2"
+                                Content="Search"
+                                Command="{Binding SearchCommand}"
+                                IsEnabled="{Binding !IsSearching}" />
+                    </Grid>
 
-                    <ListBox Grid.Row="2"
-                             ItemsSource="{Binding ContentFiles}"
-                             SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
-                             IsVisible="{Binding HasFiles}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             Margin="0,8">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="core:ContentFile">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                    <TextBlock Text="{Binding Name}"
-                                               FontSize="13"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding State}"
-                                               FontSize="11"
-                                               Foreground="#8b909a"
-                                               VerticalAlignment="Center" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <Grid Grid.Row="3" IsVisible="{Binding IsInstalledMode}">
+                        <TextBlock Text="{Binding EmptyText}"
+                                   FontSize="11"
+                                   Foreground="#8b909a"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasFiles}" />
 
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+                        <ListBox ItemsSource="{Binding ContentFiles}"
+                                 SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
+                                 IsVisible="{Binding HasFiles}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Margin="0,8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="core:ContentFile">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding State}"
+                                                   FontSize="11"
+                                                   Foreground="#8b909a"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <Grid Grid.Row="3" IsVisible="{Binding IsBrowse}">
+                        <TextBlock Text="Nothing to show. Search above, or leave the box empty for popular picks."
+                                   FontSize="11"
+                                   Foreground="#8b909a"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasResults}" />
+
+                        <ListBox ItemsSource="{Binding SearchResults}"
+                                 SelectedItem="{Binding SelectedHit, Mode=TwoWay}"
+                                 IsVisible="{Binding HasResults}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Margin="0,8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="core:ModrinthSearchHit">
+                                    <Grid ColumnDefinitions="*,90,110" ColumnSpacing="12"
+                                          ToolTip.Tip="{Binding Description}">
+                                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Author}"
+                                                       FontSize="11"
+                                                       Foreground="#8b909a"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding DownloadsText}"
+                                                   FontSize="11"
+                                                   Foreground="#8b909a"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding UpdatedText}"
+                                                   FontSize="11"
+                                                   Foreground="#8b909a"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8"
+                                IsVisible="{Binding IsInstalledMode}">
                         <Button Content="{Binding ToggleText}"
                                 Command="{Binding ToggleSelectedFileCommand}"
                                 IsEnabled="{Binding HasSelectedFile}" />
@@ -310,6 +397,13 @@
                         <Button Content="Confirm delete"
                                 Command="{Binding DeleteSelectedFileCommand}"
                                 IsVisible="{Binding ConfirmFileDelete}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8"
+                                IsVisible="{Binding IsBrowse}">
+                        <Button Content="Install selected"
+                                Command="{Binding InstallSelectedCommand}"
+                                IsEnabled="{Binding CanInstall}" />
                     </StackPanel>
                 </Grid>
 
