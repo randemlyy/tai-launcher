@@ -38,7 +38,6 @@ public partial class MainViewModel : ViewModelBase
 
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
-    public ObservableCollection<ContentFile> ContentFiles { get; } = new();
     public ObservableCollection<ModrinthSearchHit> SearchResults { get; } = new();
     public ObservableCollection<ContentRow> ContentFiles { get; } = new();
 
@@ -73,11 +72,6 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool IsLogVisible { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ToggleText))]
-    [NotifyPropertyChangedFor(nameof(HasSelectedFile))]
-    public partial ContentFile? SelectedFile { get; set; }
 
     [ObservableProperty]
     public partial bool ConfirmFileDelete { get; set; }
@@ -365,6 +359,75 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task UpdateSelected()
+    {
+        if (SelectedFile?.Update is not { } update || SelectedInstance is null || IsBusy)
+            return;
+
+        var instance = SelectedInstance;
+        var type = SelectedType;
+        var old = SelectedFile.File;
+        var loader = type == ContentType.Mod ? LoaderSlug(instance.Loader) : null;
+
+        IsBusy = true;
+        ProgressPercent = 0;
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            Status = $"updating {old.Name}...";
+
+            var plan = await _modrinth.ResolveAsync(update, loader, instance.Version, _cts.Token);
+            var dir = _paths.InstanceContent(instance.Id, type);
+            var downloaded = new List<string>();
+            var done = 0;
+
+            foreach (var version in plan)
+            {
+                done++;
+                Status = $"updating {version.Name} ({done}/{plan.Count})";
+
+                var index = done - 1;
+                var progress = new Progress<double>(percent =>
+                    ProgressPercent = (index + percent / 100) * 100 / plan.Count);
+
+                var path = await _modrinth.DownloadAsync(version, dir, progress, _cts.Token);
+
+                if (!old.IsEnabled && version.Id == update.Id)
+                {
+                    var disabled = path + ".disabled";
+                    File.Move(path, disabled, overwrite: true);
+                    path = disabled;
+                }
+
+                downloaded.Add(path);
+            }
+
+            if (!downloaded.Contains(old.FilePath, StringComparer.OrdinalIgnoreCase))
+                File.Delete(old.FilePath);
+
+            RefreshContent();
+            Status = $"updated {update.Name}";
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            Status = $"could not update {old.Name}, try again";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressPercent = 0;
+            _cts.Dispose();
+            _cts = null;
+        }
+    }
+
+    [RelayCommand]
     private void OpenContentFolder()
     {
         if (SelectedInstance is null)
@@ -520,7 +583,7 @@ public partial class MainViewModel : ViewModelBase
             RefreshContent();
     }
     
-    partial void OnSelectedFileChanged(ContentFile? value) => ConfirmFileDelete = false;
+    partial void OnSelectedFileChanged(ContentRow? value) => ConfirmFileDelete = false;
 
     partial void OnSelectedTypeChanged(ContentType value)
     {
@@ -893,7 +956,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            AppendLog("couldnt check updates: " + ex.Message);
+            AppendLog("couldn't check updates: " + ex.Message);
         }
 
     }

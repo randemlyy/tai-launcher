@@ -46,6 +46,9 @@ public sealed class ModrinthSearchHit
     public string? IconUrl { get; init; }
 
     [JsonIgnore]
+    public string Initial => string.IsNullOrWhiteSpace(Title) ? "?" : Title[..1].ToUpperInvariant();
+
+    [JsonIgnore]
     public string DownloadsText => Downloads switch
     {
         >= 1_000_000 => $"{Downloads / 1_000_000.0:0.#}M",

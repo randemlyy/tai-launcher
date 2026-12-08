@@ -5,6 +5,7 @@
         xmlns:converters="using:TaiLauncher.App.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="using:TaiLauncher.App.Controls"
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="600"
         x:Class="TaiLauncher.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
@@ -323,13 +324,19 @@
                                  BorderThickness="0"
                                  Margin="0,8">
                             <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="core:ContentFile">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <DataTemplate x:DataType="vm:ContentRow">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                                         <TextBlock Text="{Binding Name}"
                                                    FontSize="13"
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock Grid.Column="1"
+                                                   Text="{Binding VersionText}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding HasUpdate}" />
+                                        <TextBlock Grid.Column="2"
                                                    Text="{Binding State}"
                                                    FontSize="11"
                                                    Foreground="#8b909a"
@@ -356,9 +363,24 @@
                                  Margin="0,8">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="core:ModrinthSearchHit">
-                                    <Grid ColumnDefinitions="*,90,110" ColumnSpacing="12"
+                                    <Grid ColumnDefinitions="24,*,90,110" ColumnSpacing="12"
                                           ToolTip.Tip="{Binding Description}">
-                                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                                        <Border Width="24" Height="24"
+                                                CornerRadius="4"
+                                                Background="#24262c"
+                                                ClipToBounds="True"
+                                                VerticalAlignment="Center">
+                                            <Panel>
+                                                <TextBlock Text="{Binding Initial}"
+                                                           FontSize="11"
+                                                           Foreground="#8b909a"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                                <controls:RemoteImage Url="{Binding IconUrl}"
+                                                                      Stretch="UniformToFill" />
+                                            </Panel>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}"
                                                        FontSize="13"
                                                        TextTrimming="CharacterEllipsis" />
@@ -367,13 +389,13 @@
                                                        Foreground="#8b909a"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1"
+                                        <TextBlock Grid.Column="2"
                                                    Text="{Binding DownloadsText}"
                                                    FontSize="11"
                                                    Foreground="#8b909a"
                                                    HorizontalAlignment="Right"
                                                    VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="2"
+                                        <TextBlock Grid.Column="3"
                                                    Text="{Binding UpdatedText}"
                                                    FontSize="11"
                                                    Foreground="#8b909a"
@@ -390,6 +412,10 @@
                         <Button Content="{Binding ToggleText}"
                                 Command="{Binding ToggleSelectedFileCommand}"
                                 IsEnabled="{Binding HasSelectedFile}" />
+                        <Button Content="Update"
+                                Command="{Binding UpdateSelectedCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                IsVisible="{Binding SelectedFile.HasUpdate}" />
                         <Button Content="Delete"
                                 Command="{Binding DeleteSelectedFileCommand}"
                                 IsEnabled="{Binding HasSelectedFile}"
