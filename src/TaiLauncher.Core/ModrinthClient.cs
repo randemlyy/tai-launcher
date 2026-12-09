@@ -138,7 +138,7 @@ public sealed class ModrinthClient : IDisposable
         var body = new Dictionary<string, object>
         {
             ["hashes"] = hashes,
-            ["algoritm"] = "sha1",
+            ["algorithm"] = "sha1",
         };
 
         if (!string.IsNullOrWhiteSpace(loader))
