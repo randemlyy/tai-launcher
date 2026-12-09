@@ -59,7 +59,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="7,4" />
             <Setter Property="MinHeight" Value="24" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="Foreground" Value="#8b909a" />
         </Style>
         <Style Selector="Button.seg /template/ ContentPresenter#PART_ContentPresenter">
@@ -198,7 +198,7 @@
 
                 <Grid Grid.Row="0" Margin="16,12" ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
                     <Border Width="40" Height="40"
-                            CornerRadius="6"
+                            CornerRadius="4"
                             Background="#24262c"
                             ClipToBounds="True">
                         <Image Source="{Binding SelectedInstance.IconPath, Converter={StaticResource InstanceIcon}}"
@@ -462,7 +462,7 @@
                             <Button Content="Update"
                                     Command="{Binding UpdateSelectedCommand}"
                                     IsEnabled="{Binding !IsBusy}"
-                                    IsVisible="{Binding SelectedFile.HasUpdate}" />
+                                    IsVisible="{Binding SelectedFile.HasUpdate, FallbackValue=False}" />
                             <Button Content="Delete"
                                     Command="{Binding DeleteSelectedFileCommand}"
                                     IsEnabled="{Binding HasSelectedFile}"
@@ -508,6 +508,7 @@
                              IsReadOnly="True"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
+                             PlaceholderText="Nothing yet. Press Play to see launcher and game output."
                              FontFamily="Consolas"
                              FontSize="11"
                              Margin="0,8,0,0"
