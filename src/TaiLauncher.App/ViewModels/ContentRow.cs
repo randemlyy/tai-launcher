@@ -10,6 +10,7 @@ public sealed partial class ContentRow : ObservableObject
     public ContentFile File { get; }
     public string Name => File.Name;
     public string State => File.State;
+    public string Initial => Name.Length == 0 ? "?" : Name[..1].ToUpperInvariant();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpdate))]

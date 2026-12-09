@@ -43,35 +43,82 @@
             <Setter Property="Background" Value="#24262c" />
         </Style>
 
-        <Style Selector="Button.tab">
+        <Style Selector="ListBox.rail ListBoxItem">
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="ListBox.content ListBoxItem">
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+
+        <Style Selector="Button.seg">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="#8b909a" />
         </Style>
-        <Style Selector="Button.tab /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.seg /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.seg:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#1c1e23" />
+        </Style>
+        <Style Selector="Button.seg:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#1c1e23" />
+        </Style>
+        <Style Selector="Button.seg.active">
+            <Setter Property="Foreground" Value="#ffffff" />
+        </Style>
+        <Style Selector="Button.seg.active /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#24262c" />
+        </Style>
+
+        <Style Selector="Button.switch">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="20" />
         </Style>
-        <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.switch /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#ffffff" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
         </Style>
-        <Style Selector="Button.tab:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.switch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#ffffff" />
         </Style>
-        <Style Selector="Button.tab.active">
-            <Setter Property="Foreground" Value="#ffffff" />
+        <Style Selector="Button.switch:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
         </Style>
-        <Style Selector="Button.subtab">
-            <Setter Property="FontSize" Value="11" />
+
+        <Style Selector="TextBox.inline">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="2,0" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="CornerRadius" Value="4" />
         </Style>
-        <Style Selector="Button.tab.active /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Foreground" Value="#ffffff" />
+        <Style Selector="TextBox.inline /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="TextBox.inline:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#1c1e23" />
+        </Style>
+        <Style Selector="TextBox.inline:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#1c1e23" />
         </Style>
     </Window.Styles>
 
@@ -80,22 +127,22 @@
         <Grid Grid.Row="0" ColumnDefinitions="212,1,*">
 
             <DockPanel Grid.Column="0">
-                <Grid DockPanel.Dock="Top" Margin="12,16,8,8" ColumnDefinitions="*,Auto">
+                <Grid DockPanel.Dock="Top" Margin="12,14,8,8" ColumnDefinitions="*,Auto">
                     <TextBlock Text="Instances"
                                Margin="8,0,0,0"
                                VerticalAlignment="Center"
                                FontSize="11"
                                FontWeight="SemiBold"
                                Foreground="#8b909a" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                         <Button Content="Import"
                                 Click="ImportPack_Click"
-                                Padding="8,3"
+                                Padding="7,3"
                                 FontSize="11"
                                 IsEnabled="{Binding !IsBusy}" />
                         <Button Content="New"
                                 Command="{Binding NewCommand}"
-                                Padding="8,3"
+                                Padding="7,3"
                                 FontSize="11" />
                     </StackPanel>
                 </Grid>
@@ -103,7 +150,7 @@
                 <Border DockPanel.Dock="Bottom"
                         BorderBrush="#24262c"
                         BorderThickness="0,1,0,0">
-                    <Grid Margin="16,10" ColumnDefinitions="*,Auto">
+                    <Grid Margin="14,10" ColumnDefinitions="*,Auto">
                         <StackPanel Spacing="1" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Username}" FontSize="13" />
                             <TextBlock Text="Offline" FontSize="11" Foreground="#8b909a" />
@@ -111,13 +158,14 @@
                         <Button Grid.Column="1"
                                 Content="Change"
                                 Command="{Binding ChangeNameCommand}"
-                                Padding="8,3"
+                                Padding="7,3"
                                 FontSize="11"
                                 VerticalAlignment="Center" />
                     </Grid>
                 </Border>
 
-                <ListBox ItemsSource="{Binding Instances}"
+                <ListBox Classes="rail"
+                         ItemsSource="{Binding Instances}"
                          SelectedItem="{Binding SelectedInstance}"
                          Background="Transparent"
                          BorderThickness="0"
@@ -148,7 +196,7 @@
 
             <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
 
-                <Grid Grid.Row="0" Margin="24,20,24,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Grid Grid.Row="0" Margin="16,12" ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
                     <Border Width="40" Height="40"
                             CornerRadius="6"
                             Background="#24262c"
@@ -157,23 +205,30 @@
                                Stretch="UniformToFill" />
                     </Border>
 
-                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding SelectedInstance.Name}"
-                                   FontSize="17"
-                                   FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis" />
-                        <StackPanel Orientation="Horizontal" Spacing="4">
+                    <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                        <TextBox Classes="inline"
+                                 Text="{Binding SelectedInstance.Name, Mode=TwoWay}"
+                                 IsVisible="{Binding HasInstance}" />
+                        <TextBlock Text="No instance yet. Press New in the rail."
+                                   FontSize="13"
+                                   Foreground="#8b909a"
+                                   IsVisible="{Binding !HasInstance}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasInstance}">
                             <TextBlock Text="{Binding SelectedInstance.Version}" FontSize="11" Foreground="#8b909a" />
                             <TextBlock Text="·" FontSize="11" Foreground="#8b909a" />
                             <TextBlock Text="{Binding SelectedInstance.Loader}" FontSize="11" Foreground="#8b909a" />
                         </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Button Content="Edit"
                                 Command="{Binding ToggleEditCommand}"
-                                IsEnabled="{Binding !IsBusy}" />
-                        <Button Content="More">
+                                IsEnabled="{Binding HasInstance}"
+                                IsVisible="{Binding !IsEditOpen}" />
+                        <Button Content="Done"
+                                Command="{Binding ToggleEditCommand}"
+                                IsVisible="{Binding IsEditOpen}" />
+                        <Button Content="More" IsEnabled="{Binding HasInstance}">
                             <Button.Flyout>
                                 <MenuFlyout>
                                     <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
@@ -184,196 +239,174 @@
                         <Button Content="Play"
                                 Classes="accent"
                                 Command="{Binding PlayCommand}"
-                                IsEnabled="{Binding !IsBusy}"
+                                IsEnabled="{Binding CanLaunch}"
                                 MinWidth="88" />
                     </StackPanel>
                 </Grid>
 
-                <Grid Grid.Row="1" RowDefinitions="Auto,1" Margin="24,0">
-                    <StackPanel Orientation="Horizontal" Spacing="20" Margin="0,4,0,0">
-                        <StackPanel Spacing="6">
-                            <Button Content="Content"
-                                    Classes="tab"
-                                    Classes.active="{Binding IsContentTab}"
-                                    Command="{Binding ShowContentCommand}" />
-                            <Border Height="2"
-                                    CornerRadius="1"
-                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                    IsVisible="{Binding IsContentTab}" />
-                        </StackPanel>
-                        <StackPanel Spacing="6">
-                            <Button Content="Logs"
-                                    Classes="tab"
-                                    Classes.active="{Binding IsLogsTab}"
-                                    Command="{Binding ShowLogsCommand}" />
-                            <Border Height="2"
-                                    CornerRadius="1"
-                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                    IsVisible="{Binding IsLogsTab}" />
-                        </StackPanel>
-                    </StackPanel>
-                    <Border Grid.Row="1" Background="#24262c" />
-                </Grid>
-
-                                <Grid x:Name="ContentPanel"
-                      Grid.Row="2"
-                      RowDefinitions="Auto,Auto,Auto,*,Auto"
-                      Margin="24,16"
-                      IsVisible="{Binding IsContentTab}">
-
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Orientation="Horizontal" Spacing="20">
-                            <StackPanel Spacing="6">
-                                <Button Content="Installed"
-                                        Classes="tab subtab"
-                                        Classes.active="{Binding IsInstalledMode}"
-                                        Command="{Binding ShowInstalledCommand}" />
-                                <Border Height="2"
-                                        CornerRadius="1"
-                                        Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                        IsVisible="{Binding IsInstalledMode}" />
-                            </StackPanel>
-                            <StackPanel Spacing="6">
-                                <Button Content="Browse"
-                                        Classes="tab subtab"
-                                        Classes.active="{Binding IsBrowse}"
-                                        Command="{Binding ShowBrowseCommand}"
-                                        IsEnabled="{Binding HasInstance}" />
-                                <Border Height="2"
-                                        CornerRadius="1"
-                                        Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                        IsVisible="{Binding IsBrowse}" />
-                            </StackPanel>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                            <Button Content="Add files..."
-                                    Click="AddFiles_Click"
-                                    IsEnabled="{Binding !IsBusy}"
-                                    IsVisible="{Binding IsInstalledMode}" />
-                            <Button Content="Open folder"
-                                    Command="{Binding OpenContentFolderCommand}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="20" Margin="0,12,0,0">
-                        <StackPanel Spacing="6">
+                <Border Grid.Row="1"
+                        BorderBrush="#24262c"
+                        BorderThickness="0,1,0,1"
+                        IsVisible="{Binding !IsEditOpen}">
+                    <Grid Margin="16,0" ColumnDefinitions="*,Auto" MinHeight="40">
+                        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                            <Button Content="Installed"
+                                    Classes="seg"
+                                    Classes.active="{Binding IsInstalledMode}"
+                                    Command="{Binding ShowInstalledCommand}" />
+                            <Button Content="Browse"
+                                    Classes="seg"
+                                    Classes.active="{Binding IsBrowse}"
+                                    Command="{Binding ShowBrowseCommand}"
+                                    IsEnabled="{Binding HasInstance}"
+                                    ToolTip.Tip="Browse Modrinth for this instance" />
+                            <Border Width="1" Height="14" Background="#24262c" Margin="6,0" />
                             <Button Content="Mods"
-                                    Classes="tab subtab"
+                                    Classes="seg"
                                     Classes.active="{Binding IsModSelected}"
                                     Command="{Binding ShowModsCommand}" />
-                            <Border Height="2"
-                                    CornerRadius="1"
-                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                    IsVisible="{Binding IsModSelected}" />
-                        </StackPanel>
-                        <StackPanel Spacing="6">
                             <Button Content="Resource packs"
-                                    Classes="tab subtab"
+                                    Classes="seg"
                                     Classes.active="{Binding IsPackSelected}"
                                     Command="{Binding ShowPacksCommand}" />
-                            <Border Height="2"
-                                    CornerRadius="1"
-                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                    IsVisible="{Binding IsPackSelected}" />
-                        </StackPanel>
-                        <StackPanel Spacing="6">
                             <Button Content="Shaders"
-                                    Classes="tab subtab"
+                                    Classes="seg"
                                     Classes.active="{Binding IsShaderSelected}"
                                     Command="{Binding ShowShadersCommand}" />
-                            <Border Height="2"
-                                    CornerRadius="1"
-                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                    IsVisible="{Binding IsShaderSelected}" />
                         </StackPanel>
-                    </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="Logs"
+                                Classes="seg"
+                                Classes.active="{Binding IsLogsTab}"
+                                Command="{Binding ShowLogsCommand}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
 
-                    <StackPanel Grid.Row="2"
-                                Spacing="8"
+                <Grid x:Name="ContentPanel"
+                      Grid.Row="2"
+                      RowDefinitions="Auto,*,Auto"
+                      Margin="16,0,16,10"
+                      IsVisible="{Binding IsContentTab}">
+
+                    <StackPanel Grid.Row="0"
                                 Margin="0,12,0,0"
                                 IsVisible="{Binding IsBrowse}"
                                 IsEnabled="{Binding !IsBusy}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="*,140,130" ColumnSpacing="8">
                             <TextBox x:Name="SearchBox"
                                      Text="{Binding SearchText, Mode=TwoWay}"
-                                     PlaceholderText="Search Modrinth"
+                                     PlaceholderText="{Binding SearchPlaceholder}"
                                      KeyDown="SearchBox_KeyDown" />
-                            <Button Grid.Column="1"
-                                    Content="Search"
-                                    Command="{Binding SearchCommand}"
-                                    IsEnabled="{Binding !IsSearching}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                            <ComboBox ItemsSource="{Binding CategoryOptions}"
-                                      SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
-                                      MinWidth="140" />
                             <ComboBox Grid.Column="1"
+                                      ItemsSource="{Binding CategoryOptions}"
+                                      SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
+                                      MinHeight="32" />
+                            <ComboBox Grid.Column="2"
                                       ItemsSource="{Binding SortOptions}"
                                       SelectedItem="{Binding SelectedSort, Mode=TwoWay}"
-                                      MinWidth="130" />
-                            <TextBlock Grid.Column="3"
-                                       Text="{Binding SearchContext}"
-                                       FontSize="11"
-                                       Foreground="#8b909a"
-                                       VerticalAlignment="Center" />
+                                      MinHeight="32" />
                         </Grid>
                     </StackPanel>
 
-                    <Grid Grid.Row="3" IsVisible="{Binding IsInstalledMode}">
+                    <Grid Grid.Row="1" IsVisible="{Binding IsInstalledMode}">
                         <TextBlock Text="{Binding EmptyText}"
                                    FontSize="11"
                                    Foreground="#8b909a"
+                                   MaxWidth="360"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    IsVisible="{Binding !HasFiles}" />
 
-                        <ListBox ItemsSource="{Binding ContentFiles}"
+                        <ListBox Classes="content"
+                                 ItemsSource="{Binding ContentFiles}"
                                  SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
                                  IsVisible="{Binding HasFiles}"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 Margin="0,8">
+                                 Margin="0,8,0,0"
+                                 Padding="0">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ContentRow">
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                                        <TextBlock Text="{Binding Name}"
-                                                   FontSize="13"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding VersionText}"
-                                                   FontSize="11"
-                                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
-                                                   VerticalAlignment="Center"
-                                                   IsVisible="{Binding HasUpdate}" />
-                                        <TextBlock Grid.Column="2"
-                                                   Text="{Binding State}"
-                                                   FontSize="11"
-                                                   Foreground="#8b909a"
-                                                   VerticalAlignment="Center" />
+                                    <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                                        <Border Width="28" Height="28"
+                                                CornerRadius="4"
+                                                Background="#1c1e23"
+                                                ClipToBounds="True">
+                                            <TextBlock Text="{Binding Initial}"
+                                                       FontSize="11"
+                                                       Foreground="#8b909a"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding State}"
+                                                       FontSize="11"
+                                                       Foreground="#8b909a" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+                                            <TextBlock Text="{Binding VersionText}"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                                       VerticalAlignment="Center"
+                                                       IsVisible="{Binding HasUpdate}" />
+                                            <Button Classes="switch"
+                                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleFileCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Enable or disable">
+                                                <Panel Width="30" Height="16">
+                                                    <Border CornerRadius="8"
+                                                            Background="#24262c"
+                                                            IsVisible="{Binding !File.IsEnabled}" />
+                                                    <Border CornerRadius="8"
+                                                            Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                            IsVisible="{Binding File.IsEnabled}" />
+                                                    <Ellipse Width="12" Height="12"
+                                                             Fill="#8b909a"
+                                                             HorizontalAlignment="Left"
+                                                             Margin="2,0,0,0"
+                                                             IsVisible="{Binding !File.IsEnabled}" />
+                                                    <Ellipse Width="12" Height="12"
+                                                             Fill="#ffffff"
+                                                             HorizontalAlignment="Right"
+                                                             Margin="0,0,2,0"
+                                                             IsVisible="{Binding File.IsEnabled}" />
+                                                </Panel>
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </Grid>
 
-                    <Grid Grid.Row="3" IsVisible="{Binding IsBrowse}">
+                    <Grid Grid.Row="1" IsVisible="{Binding IsBrowse}">
                         <TextBlock Text="Nothing to show. Search above, or leave the box empty for popular picks."
                                    FontSize="11"
                                    Foreground="#8b909a"
+                                   MaxWidth="360"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    IsVisible="{Binding !HasResults}" />
 
-                        <ListBox ItemsSource="{Binding SearchResults}"
+                        <ListBox Classes="content"
+                                 ItemsSource="{Binding SearchResults}"
                                  SelectedItem="{Binding SelectedHit, Mode=TwoWay}"
                                  IsVisible="{Binding HasResults}"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 Margin="0,8">
+                                 Margin="0,8,0,0"
+                                 Padding="0">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="core:ModrinthSearchHit">
-                                    <Grid ColumnDefinitions="24,*,90,110" ColumnSpacing="12"
+                                    <Grid ColumnDefinitions="24,*,80,92" ColumnSpacing="10"
                                           ToolTip.Tip="{Binding Description}">
                                         <Border Width="24" Height="24"
                                                 CornerRadius="4"
@@ -417,25 +450,34 @@
                         </ListBox>
                     </Grid>
 
-                    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8"
-                                IsVisible="{Binding IsInstalledMode}">
-                        <Button Content="{Binding ToggleText}"
-                                Command="{Binding ToggleSelectedFileCommand}"
-                                IsEnabled="{Binding HasSelectedFile}" />
-                        <Button Content="Update"
-                                Command="{Binding UpdateSelectedCommand}"
-                                IsEnabled="{Binding !IsBusy}"
-                                IsVisible="{Binding SelectedFile.HasUpdate}" />
-                        <Button Content="Delete"
-                                Command="{Binding DeleteSelectedFileCommand}"
-                                IsEnabled="{Binding HasSelectedFile}"
-                                IsVisible="{Binding !ConfirmFileDelete}" />
-                        <Button Content="Confirm delete"
-                                Command="{Binding DeleteSelectedFileCommand}"
-                                IsVisible="{Binding ConfirmFileDelete}" />
-                    </StackPanel>
+                    <Grid Grid.Row="2" Margin="0,8,0,0" ColumnDefinitions="*,Auto" IsVisible="{Binding IsInstalledMode}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Add files..."
+                                    Click="AddFiles_Click"
+                                    IsEnabled="{Binding !IsBusy}" />
+                            <Button Content="Open folder"
+                                    Command="{Binding OpenContentFolderCommand}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button Content="Update"
+                                    Command="{Binding UpdateSelectedCommand}"
+                                    IsEnabled="{Binding !IsBusy}"
+                                    IsVisible="{Binding SelectedFile.HasUpdate}" />
+                            <Button Content="Delete"
+                                    Command="{Binding DeleteSelectedFileCommand}"
+                                    IsEnabled="{Binding HasSelectedFile}"
+                                    IsVisible="{Binding !ConfirmFileDelete}" />
+                            <Button Content="Confirm delete"
+                                    Command="{Binding DeleteSelectedFileCommand}"
+                                    IsVisible="{Binding ConfirmFileDelete}" />
+                        </StackPanel>
+                    </Grid>
 
-                    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8"
+                    <StackPanel Grid.Row="2"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Spacing="8"
+                                Margin="0,8,0,0"
                                 IsVisible="{Binding IsBrowse}">
                         <Button Content="Install selected"
                                 Command="{Binding InstallSelectedCommand}"
@@ -445,16 +487,18 @@
 
                 <Grid Grid.Row="2"
                       RowDefinitions="Auto,*"
-                      Margin="24,16"
+                      Margin="16,0,16,10"
                       IsVisible="{Binding IsLogsTab}">
 
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="32">
                         <TextBlock Text="Launcher and game output"
                                    FontSize="11"
                                    Foreground="#8b909a"
                                    VerticalAlignment="Center" />
                         <Button Grid.Column="1"
                                 Content="Copy"
+                                Padding="7,3"
+                                FontSize="11"
                                 Click="CopyLog_Click" />
                     </Grid>
 
@@ -474,6 +518,82 @@
                              CornerRadius="4"
                              ScrollViewer.VerticalScrollBarVisibility="Auto" />
                 </Grid>
+
+                <Grid Grid.Row="2"
+                      Background="#141519"
+                      IsVisible="{Binding IsEditOpen}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Width="420"
+                                    Margin="16,12,16,16"
+                                    HorizontalAlignment="Left"
+                                    Spacing="14">
+
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Instance settings" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="Changes save as you type."
+                                           FontSize="11"
+                                           Foreground="#8b909a" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <Border Width="32" Height="32"
+                                        CornerRadius="4"
+                                        Background="#24262c"
+                                        ClipToBounds="True">
+                                    <Image Source="{Binding SelectedInstance.IconPath, Converter={StaticResource InstanceIcon}}"
+                                           Stretch="UniformToFill" />
+                                </Border>
+                                <Button Content="Change icon"
+                                        Click="ChangeIcon_Click"
+                                        VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Minecraft version" Classes="field" />
+                                    <AutoCompleteBox Text="{Binding SelectedInstance.Version, Mode=TwoWay}"
+                                                     ItemsSource="{Binding Versions}"
+                                                     PlaceholderText="1.21.4"
+                                                     FilterMode="Contains"
+                                                     MinimumPrefixLength="0"
+                                                     MaxDropDownHeight="240" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Text="Loader" Classes="field" />
+                                    <ComboBox ItemsSource="{Binding LoaderOptions}"
+                                              SelectedItem="{Binding SelectedInstance.Loader}"
+                                              HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Memory (MB)" Classes="field" />
+                                <ComboBox ItemsSource="{Binding RamOptions}"
+                                          SelectedItem="{Binding SelectedInstance.RamMb}"
+                                          HorizontalAlignment="Stretch" />
+                            </StackPanel>
+
+                            <Expander Header="Advanced" FontSize="13" HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="6" Margin="0,10,0,0">
+                                    <TextBlock Text="Java path" Classes="field" />
+                                    <TextBox Text="{Binding SelectedInstance.JavaPath}"
+                                             PlaceholderText="Bundled runtime (leave blank)" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Border Height="1" Background="#24262c" Margin="0,4" />
+
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Delete instance"
+                                        Command="{Binding DeleteCommand}"
+                                        IsVisible="{Binding !ConfirmDelete}" />
+                                <Button Content="Confirm delete"
+                                        Command="{Binding DeleteCommand}"
+                                        IsVisible="{Binding ConfirmDelete}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </Grid>
         </Grid>
 
@@ -487,102 +607,17 @@
                 <ProgressBar Grid.Column="1"
                              Value="{Binding ProgressPercent}"
                              Maximum="100"
-                             Width="160"
+                             Width="140"
                              Height="3"
                              VerticalAlignment="Center"
                              IsVisible="{Binding IsBusy}" />
                 <Button Grid.Column="2"
                         Content="Cancel"
                         Command="{Binding CancelCommand}"
-                        Padding="8,3"
+                        Padding="7,3"
                         FontSize="11"
                         IsVisible="{Binding IsBusy}" />
             </Grid>
-        </Border>
-
-        <Border Grid.RowSpan="2"
-                IsVisible="{Binding IsEditOpen}"
-                Background="#141519">
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Width="380"
-                            Margin="0,40"
-                            Spacing="18"
-                            HorizontalAlignment="Center">
-
-                    <StackPanel Spacing="3">
-                        <TextBlock Text="Edit instance" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock Text="Changes save as you type."
-                                   FontSize="11"
-                                   Foreground="#8b909a" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Width="40" Height="40"
-                                CornerRadius="6"
-                                Background="#24262c"
-                                ClipToBounds="True">
-                            <Image Source="{Binding SelectedInstance.IconPath, Converter={StaticResource InstanceIcon}}"
-                                   Stretch="UniformToFill" />
-                        </Border>
-                        <Button Content="Change icon"
-                                Click="ChangeIcon_Click"
-                                VerticalAlignment="Center" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Name" Classes="field" />
-                        <TextBox Text="{Binding SelectedInstance.Name}" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Minecraft version" Classes="field" />
-                        <AutoCompleteBox Text="{Binding SelectedInstance.Version, Mode=TwoWay}"
-                                         ItemsSource="{Binding Versions}"
-                                         PlaceholderText="1.21.4"
-                                         FilterMode="Contains"
-                                         MinimumPrefixLength="0"
-                                         MaxDropDownHeight="240" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Loader" Classes="field" />
-                        <ComboBox ItemsSource="{Binding LoaderOptions}"
-                                  SelectedItem="{Binding SelectedInstance.Loader}"
-                                  HorizontalAlignment="Stretch" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Memory (MB)" Classes="field" />
-                        <ComboBox ItemsSource="{Binding RamOptions}"
-                                  SelectedItem="{Binding SelectedInstance.RamMb}"
-                                  HorizontalAlignment="Stretch" />
-                    </StackPanel>
-
-                    <Expander Header="Advanced" FontSize="13" HorizontalAlignment="Stretch">
-                        <StackPanel Spacing="6" Margin="0,10,0,0">
-                            <TextBlock Text="Java path" Classes="field" />
-                            <TextBox Text="{Binding SelectedInstance.JavaPath}"
-                                     PlaceholderText="Bundled runtime (leave blank)" />
-                        </StackPanel>
-                    </Expander>
-
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Delete instance"
-                                    Command="{Binding DeleteCommand}"
-                                    IsVisible="{Binding !ConfirmDelete}" />
-                            <Button Content="Confirm delete"
-                                    Command="{Binding DeleteCommand}"
-                                    IsVisible="{Binding ConfirmDelete}" />
-                        </StackPanel>
-                        <Button Grid.Column="2"
-                                Content="Done"
-                                Classes="accent"
-                                Command="{Binding ToggleEditCommand}"
-                                MinWidth="88" />
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
         </Border>
 
         <Border Grid.RowSpan="2"

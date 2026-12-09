@@ -25,9 +25,9 @@ public static class ContentTypeExtensions
 
     public static string EmptyText(this ContentType type) => type switch
     {
-        ContentType.ResourcePack => "No resource packs yet. Drop .zip files here, or add them from disk.",
-        ContentType.Shader => "No shaders yet. Drop .zip files here, or add them from disk.",
-        _ => "No mods yet. Drop .jar files here, or add them from disk.",
+        ContentType.ResourcePack => "No resource packs yet. Drop .zip files here, or browse Modrinth.",
+        ContentType.Shader => "No shaders yet. Drop .zip files here, or browse Modrinth.",
+        _ => "No mods yet. Drop .jar files here, or browse Modrinth.",
     };
 
     public static bool Accepts(this ContentType type, string path) => type == ContentType.Mod

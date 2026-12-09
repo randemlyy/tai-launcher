@@ -89,9 +89,6 @@ public partial class MainViewModel : ViewModelBase
     public partial string LogText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsLogVisible { get; set; }
-
-    [ObservableProperty]
     public partial bool ConfirmFileDelete { get; set; }
 
     [ObservableProperty]
@@ -105,23 +102,24 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasInstance))]
-    [NotifyPropertyChangedFor(nameof(SearchContext))]
+    [NotifyPropertyChangedFor(nameof(CanLaunch))]
+    [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
     public partial Instance? SelectedInstance { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ToggleText))]
     [NotifyPropertyChangedFor(nameof(HasSelectedFile))]
     public partial ContentRow? SelectedFile { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanInstall))]
+    [NotifyPropertyChangedFor(nameof(CanLaunch))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsModSelected))]
     [NotifyPropertyChangedFor(nameof(IsPackSelected))]
     [NotifyPropertyChangedFor(nameof(IsShaderSelected))]
-    [NotifyPropertyChangedFor(nameof(SearchContext))]
+    [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
     [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial ContentType SelectedType { get; set; } = ContentType.Mod;
 
@@ -134,7 +132,6 @@ public partial class MainViewModel : ViewModelBase
     public partial bool HasFiles { get; set; }
 
     public bool HasSelectedFile => SelectedFile is not null;
-    public string ToggleText => SelectedFile?.File.IsEnabled == true ? "Disable" : "Enable";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInstalledMode))]
@@ -142,11 +139,12 @@ public partial class MainViewModel : ViewModelBase
 
     public bool IsInstalledMode => !IsBrowse;
     public bool HasInstance => SelectedInstance is not null;
-    public string SearchContext => SelectedInstance is null
-        ? ""
+    public bool CanLaunch => HasInstance && !IsBusy;
+    public string SearchPlaceholder => SelectedInstance is null
+        ? "Search Modrinth"
         : SelectedType == ContentType.Mod
-            ? $"{SelectedInstance.Loader} {SelectedInstance.Version}"
-            : SelectedInstance.Version;
+            ? $"Search {SelectedInstance.Loader} {SelectedInstance.Version}"
+            : $"Search {SelectedInstance.Version}";
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
@@ -169,43 +167,48 @@ public partial class MainViewModel : ViewModelBase
     public partial bool ConfirmDelete { get; set; }
 
     [RelayCommand]
-    private void ToggleLog() => IsLogVisible = !IsLogVisible;
-
-    [RelayCommand]
-    private void ShowContent()
+    private void ShowLogs()
     {
-        IsLogsTab = false;
-        
-        if (IsBrowse)
-            _ = Search();
-        else
-            RefreshContent();
+        IsLogsTab = !IsLogsTab;
+        Status = "Ready";
     }
-
-    [RelayCommand]
-    private void ShowLogs() => IsLogsTab = true;
 
     [RelayCommand]
     private void ToggleEdit()
     {
         ConfirmDelete = false;
+
+        if (!IsEditOpen)
+            IsLogsTab = false;
+
         IsEditOpen = !IsEditOpen;
     }
 
     [RelayCommand]
-    private void ShowMods() => SelectedType = ContentType.Mod;
+    private void ShowMods() => ShowType(ContentType.Mod);
 
     [RelayCommand]
-    private void ShowPacks() => SelectedType = ContentType.ResourcePack;
+    private void ShowPacks() => ShowType(ContentType.ResourcePack);
 
     [RelayCommand]
-    private void ShowShaders() => SelectedType = ContentType.Shader;
+    private void ShowShaders() => ShowType(ContentType.Shader);
+
+    private void ShowType(ContentType type)
+    {
+        IsLogsTab = false;
+        SelectedType = type;
+
+        if (!IsBrowse)
+            Status = ContentFiles.Count == 0 ? "nothing installed yet" : $"{ContentFiles.Count} installed";
+    }
 
     [RelayCommand]
     private void ShowInstalled()
     {
+        IsLogsTab = false;
         IsBrowse = false;
         RefreshContent();
+        Status = ContentFiles.Count == 0 ? "nothing installed yet" : $"{ContentFiles.Count} installed";
     }
 
     [RelayCommand]
@@ -217,6 +220,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
+        IsLogsTab = false;
         IsBrowse = true;
         _ = LoadCategoriesAsync(SelectedType);
         _ = Search();
@@ -359,15 +363,15 @@ public partial class MainViewModel : ViewModelBase
     };
 
     [RelayCommand]
-    private void ToggleSelectedFile()
+    private void ToggleFile(ContentRow? row)
     {
-        if (SelectedFile is null)
+        if (row is null)
             return;
 
-        var name = SelectedFile.Name;
-        _content.SetEnabled(SelectedFile.File, !SelectedFile.File.IsEnabled);
+        var name = row.Name;
+        _content.SetEnabled(row.File, !row.File.IsEnabled);
         RefreshContent();
-        SelectedFile = ContentFiles.FirstOrDefault(row => row.Name == name);
+        SelectedFile = ContentFiles.FirstOrDefault(item => item.Name == name);
     }
 
     [RelayCommand]
@@ -692,7 +696,7 @@ public partial class MainViewModel : ViewModelBase
             _store.Save(instance);
 
         if (e.PropertyName is nameof(Instance.Version) or nameof(Instance.Loader))
-            OnPropertyChanged(nameof(SearchContext));
+            OnPropertyChanged(nameof(SearchPlaceholder));
     }
 
     private StreamWriter? OpenLogFile()
@@ -742,6 +746,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         IsLogsTab = true;
+        IsEditOpen = false;
         IsBusy = true;
         ProgressPercent = 0;
         _log.Clear();
@@ -816,6 +821,7 @@ public partial class MainViewModel : ViewModelBase
         _store.Save(instance);
         Instances.Add(instance);
         SelectedInstance = instance;
+        IsLogsTab = false;
         IsEditOpen = true;
     }
 
