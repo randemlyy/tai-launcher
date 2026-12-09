@@ -31,6 +31,7 @@ public partial class MainViewModel : ViewModelBase
     private Instance? _attached;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _updatesCts;
+    private readonly Dictionary<ContentType, List<CategoryOption>> _categoryCache = new();
 
     private LaunchSession? _session;
 
@@ -39,6 +40,23 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
     public ObservableCollection<ModrinthSearchHit> SearchResults { get; } = new();
+
+    public ObservableCollection<CategoryOption> CategoryOptions { get; } = new();
+
+    public SortOption[] SortOptions { get; } =
+    [
+        new("Downloads", "downloads"),
+        new("Relevance", "relevance"),
+        new("Newest", "newest"),
+        new("Recently updated", "updated")
+    ];
+
+    [ObservableProperty]
+    public partial CategoryOption? SelectedCategory { get; set; }
+
+    [ObservableProperty]
+    public partial SortOption? SelectedSort { get; set; }
+
     public ObservableCollection<ContentRow> ContentFiles { get; } = new();
 
     public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
@@ -200,6 +218,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         IsBrowse = true;
+        _ = LoadCategoriesAsync(SelectedType);
         _ = Search();
     }
 
@@ -214,15 +233,22 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var text = SearchText.Trim();
-            Status = text.Length == 0 ? "loading popular picks..." : $"searching for {text}...";
+            var category = SelectedCategory?.Slug;
+
+            Status = text.Length == 0
+                ? category is null
+                    ? "loading popular picks..."
+                    : "loading popular picks in that category..."
+                : $"searching for {text}...";
 
             var results = await _modrinth.SearchAsync(new ModrinthSearchQuery
             {
                 Text = text,
                 ProjectType = SelectedType.ProjectType(),
+                Category = category,
                 Loader = SelectedType == ContentType.Mod ? LoaderSlug(SelectedInstance.Loader) : null,
                 GameVersion = SelectedInstance.Version,
-                Index = text.Length == 0 ? "downloads" : "relevance",
+                Index = SelectedSort?.Index ?? "downloads",
                 Limit = 20,
             });
 
@@ -232,10 +258,12 @@ public partial class MainViewModel : ViewModelBase
             foreach (var hit in results)
                 SearchResults.Add(hit);
 
+            var scope = SelectedCategory?.Slug is null ? "" : $" in {SelectedCategory.Label}";
+            
             HasResults = SearchResults.Count > 0;
             Status = !HasResults
-                ? "nothing matched, try fewer words"
-                : SearchResults.Count == 1 ? "1 result" : $"{SearchResults.Count} results";
+                ? "nothing matched, try another category or fewer words"
+                : SearchResults.Count == 1 ? $"1 result{scope}" : $"{SearchResults.Count} results{scope}";
         }
         catch (Exception ex)
         {
@@ -485,6 +513,7 @@ public partial class MainViewModel : ViewModelBase
         _store = new InstanceStore(paths);
         _content = new ContentStore(paths);
         _modrinth = new ModrinthClient();
+        SelectedSort = SortOptions[0];
         _launcher = new GameLauncher(paths);
 
         _packs = new ModpackImporter(paths, _store);
@@ -588,11 +617,74 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedTypeChanged(ContentType value)
     {
         if (IsBrowse)
+        {
+            _ = LoadCategoriesAsync(value);
             _ = Search();
-
+        }
         else
+        {
             RefreshContent();
+        }
     }
+
+    private async Task LoadCategoriesAsync(ContentType type)
+    {
+        if (!_categoryCache.TryGetValue(type, out var options))
+        {
+            try
+            {
+                var categories = await _modrinth.GetCategoriesAsync();
+
+                options = categories
+                    .Where(category => category.ProjectType == type.ProjectType() && category.Header == "categories")
+                    .Select(category => new CategoryOption(CategoryLabel(category.Name), category.Name))
+                    .OrderBy(option => option.Label, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                _categoryCache[type] = options;
+            }
+            catch (Exception ex)
+            {
+                AppendLog("could not load categories: " + ex.Message);
+                options = [];
+            }
+        }
+
+        if (SelectedType != type)
+            return;
+        
+        var previous = SelectedCategory?.Slug;
+
+        CategoryOptions.Clear();
+        CategoryOptions.Add(new CategoryOption("Any category", null));
+
+        foreach (var option in options)
+            CategoryOptions.Add(option);
+
+        SelectedCategory = CategoryOptions.FirstOrDefault(option => option.Slug == previous) ?? CategoryOptions[0];
+    }
+
+    private static string CategoryLabel(string slug)
+    {
+        if (string.IsNullOrWhiteSpace(slug))
+            return slug;
+        
+        var words = slug.Replace('-', ' ');
+        return char.ToUpperInvariant(words[0]) + words[1..];
+    }
+
+    partial void OnSelectedCategoryChanged(CategoryOption? value)
+    {
+        if (IsBrowse && !IsSearching)
+            _ = Search();
+    }
+
+    partial void OnSelectedSortChanged(SortOption? value)
+    {
+        if (IsBrowse && !IsSearching)
+            _ = Search();
+    }
+
 
     private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
     {

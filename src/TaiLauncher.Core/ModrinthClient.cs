@@ -11,6 +11,8 @@ public sealed class ModrinthClient : IDisposable
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
 
+    private IReadOnlyList<ModrinthCategory>? _categories;
+
     public ModrinthClient(HttpClient? http = null)
     {
         _ownsHttp = http is null;
@@ -21,6 +23,9 @@ public sealed class ModrinthClient : IDisposable
     public async Task<IReadOnlyList<ModrinthSearchHit>> SearchAsync(ModrinthSearchQuery query, CancellationToken ct = default)
     {
         var facets = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(query.Category))
+            facets.Add($"[\"categories:{query.Category}\"]");
 
         if (!string.IsNullOrWhiteSpace(query.ProjectType))
             facets.Add($"[\"project_type:{query.ProjectType}\"]");
@@ -38,6 +43,15 @@ public sealed class ModrinthClient : IDisposable
 
         var result = await _http.GetFromJsonAsync<ModrinthSearchResponse>(url, ct);
         return result?.Hits ?? [];
+    }
+
+    public async Task<IReadOnlyList<ModrinthCategory>> GetCategoriesAsync(CancellationToken ct = default)
+    {
+        if (_categories is not null)
+            return _categories;
+        
+        _categories = await _http.GetFromJsonAsync<List<ModrinthCategory>>($"{BaseUrl}/tag/category", ct) ?? [];
+        return _categories;
     }
 
     public async Task<IReadOnlyList<ModrinthVersion>> GetVersionsAsync(string project, string? loader, string? gameVersion, CancellationToken ct = default)
@@ -135,7 +149,7 @@ public sealed class ModrinthClient : IDisposable
 
         using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files/update", body, ct);
         response.EnsureSuccessStatusCode();
-        
+
         return await response.Content.ReadFromJsonAsync<Dictionary<string, ModrinthVersion>>(ct)
             ?? new Dictionary<string, ModrinthVersion>();
     }

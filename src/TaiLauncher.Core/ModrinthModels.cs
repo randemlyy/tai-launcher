@@ -11,6 +11,7 @@ public sealed record ModrinthSearchQuery
     public int Limit { get; init; } = 20;
     public int Offset { get; init; }
     public string Index { get; init; } = "relevance";
+    public string? Category { get; init; }
 }
 
 public sealed class ModrinthSearchResponse
@@ -133,4 +134,16 @@ public sealed class ModrinthDependency
 
     [JsonPropertyName("dependency_type")]
     public string DependencyType { get; init; } = "";
+}
+
+public sealed class ModrinthCategory
+{
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = "";
+
+    [JsonPropertyName("project_type")]
+    public string ProjectType { get; init; } = "";
+
+    [JsonPropertyName("header")]
+    public string Header { get; init; } = "";
 }
