@@ -34,8 +34,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly Dictionary<ContentType, List<CategoryOption>> _categoryCache = new();
     private readonly ModrinthCacheStore _identityStore;
     private readonly Dictionary<string, ContentIdentity> _identities;
-    private readonly Dictionary<string, (long Length, DateTime Modified, string Sha1)> _hashCache = new();
-    private readonly HashSet<string> _identityMisses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (long Length, DateTime Modified, string Sha1)> _hashCache = new(StringComparer.OrdinalIgnoreCase);    private readonly HashSet<string> _identityMisses = new(StringComparer.OrdinalIgnoreCase);
 
     private LaunchSession? _session;
 
@@ -1111,7 +1110,7 @@ public partial class MainViewModel : ViewModelBase
         if (_hashCache.TryGetValue(normalized, out var cached) && cached.Length == info.Length && cached.Modified == info.LastWriteTimeUtc)
             return cached.Sha1;
         
-        var hash = await ModrinthClient.Sha1Async(file.FilePath, ct);
+        var hash = await Task.Run(() => ModrinthClient.Sha1Async(file.FilePath, ct), ct);
         _hashCache[normalized] = (info.Length, info.LastWriteTimeUtc, hash);
         return hash;
     } 

@@ -8,6 +8,8 @@ public sealed partial class ContentRow : ObservableObject
     public ContentRow(ContentFile file) => File = file;
 
     public ContentFile File { get; }
+
+    // Name stays the filename: ToggleFile reselects by it.
     public string Name => File.Name;
     public string FileName => File.Name;
     public string State => File.State;
@@ -19,17 +21,15 @@ public sealed partial class ContentRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(Initial))]
     public partial ContentIdentity? Identity { get; set; }
 
-    public string DisplayName => Identity switch
-    {
-        { Title: var title } when !string.IsNullOrWhiteSpace(title) => title,
-        _ => Name,
-    };
+    public string DisplayName => Identity?.Title is { Length: > 0 } title ? title : Name;
 
-    public string DetailText => Identity is { } identity && !string.IsNullOrWhiteSpace(identity.VersionNumber) ? $"{identity.VersionNumber} · {State}" : State;
+    public string DetailText => Identity is { VersionNumber.Length: > 0 } identity
+        ? $"{identity.VersionNumber} · {State}"
+        : State;
 
-    public string IconUrl => Identity?.IconUrl ?? string.Empty;
+    public string IconUrl => Identity?.IconUrl ?? "";
 
-    public string Initial => DisplayName.Length == 0 ? "?" : Name[..1].ToUpperInvariant();
+    public string Initial => DisplayName.Length == 0 ? "?" : DisplayName[..1].ToUpperInvariant();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpdate))]

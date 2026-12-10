@@ -156,36 +156,23 @@ public sealed class ModrinthClient : IDisposable
             ?? new Dictionary<string, ModrinthVersion>();
     }
 
-    public async Task<IReadOnlyDictionary<string, ModrinthVersion>> GetVersionsByHashesAsync(IEnumerable<string> sha1, CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<string, ModrinthVersion>> GetVersionsByHashesAsync(IEnumerable<string> hashes, CancellationToken ct = default)
     {
-        var hashes = sha1.Where(hash => !string.IsNullOrWhiteSpace(hash)).Select(hash => hash.ToLowerInvariant()).Distinct().ToList();
+        var unique = hashes.Where(hash => !string.IsNullOrWhiteSpace(hash)).Select(hash => hash.ToLowerInvariant()).Distinct().ToList();
 
-        if (hashes.Count == 0)
+        if (unique.Count == 0)
             return new Dictionary<string, ModrinthVersion>();
 
-        var body = new Dictionary<string, object>
-        {
-            ["hashes"] = hashes,
-            ["algorithm"] = "sha1"
-        };
+        using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files", new { hashes = unique, algorithm = "sha1"}, ct);
 
-        using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files", body, ct);
         response.EnsureSuccessStatusCode();
 
-        var versions = await response.Content.ReadFromJsonAsync<Dictionary<string, ModrinthVersion>>(ct)
-            ?? new Dictionary<string, ModrinthVersion>();
+        var versions = await response.Content.ReadFromJsonAsync<Dictionary<string, ModrinthVersion>>(ct) ?? new Dictionary<string, ModrinthVersion>();
 
-        var result = new Dictionary<string, ModrinthVersion>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var item in versions)
-            result[item.Key.ToLowerInvariant()] = item.Value;
-
-        return result;
+        return versions.ToDictionary(item => item.Key.ToLowerInvariant(), item => item.Value, StringComparer.OrdinalIgnoreCase);
     }
 
-    public async Task<IReadOnlyDictionary<string, ModrinthProject>> GetProjectsAsync(
-        IEnumerable<string> ids,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<string, ModrinthProject>> GetProjectsAsync(IEnumerable<string> ids, CancellationToken ct = default)
     {
         var wanted = ids
             .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -196,8 +183,7 @@ public sealed class ModrinthClient : IDisposable
 
         foreach (var chunk in wanted.Chunk(100))
         {
-            var json = JsonSerializer.Serialize(chunk);
-            var url = $"{BaseUrl}/projects?ids={Uri.EscapeDataString(json)}";
+            var url = $"{BaseUrl}/projects?ids={Uri.EscapeDataString(JsonSerializer.Serialize(chunk))}";
             var found = await _http.GetFromJsonAsync<List<ModrinthProject>>(url, ct) ?? [];
 
             foreach (var project in found)

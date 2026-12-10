@@ -17,13 +17,13 @@ public sealed class ModrinthCacheStore
             var cache = JsonFile.TryRead<ModrinthCacheFile>(_path);
 
             if (cache is null || cache.Version != CurrentVersion || cache.Files is null)
-                return new Dictionary<string, ContentIdentity>(StringComparer.OrdinalIgnoreCase);
+                return new(StringComparer.OrdinalIgnoreCase);
             
             return cache.Files.Where(item => item.Value is not null).ToDictionary(item => item.Key.ToLowerInvariant(), item => item.Value, StringComparer.OrdinalIgnoreCase);
         }
         catch
         {
-            return new Dictionary<string, ContentIdentity>(StringComparer.OrdinalIgnoreCase);
+            return new(StringComparer.OrdinalIgnoreCase);
         }
     }
 
