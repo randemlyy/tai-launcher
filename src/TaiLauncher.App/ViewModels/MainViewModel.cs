@@ -32,6 +32,10 @@ public partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _updatesCts;
     private readonly Dictionary<ContentType, List<CategoryOption>> _categoryCache = new();
+    private readonly ModrinthCacheStore _identityStore;
+    private readonly Dictionary<string, ContentIdentity> _identities;
+    private readonly Dictionary<string, (long Length, DateTime Modified, string Sha1)> _hashCache = new();
+    private readonly HashSet<string> _identityMisses = new(StringComparer.OrdinalIgnoreCase);
 
     private LaunchSession? _session;
 
@@ -516,6 +520,8 @@ public partial class MainViewModel : ViewModelBase
 
         _store = new InstanceStore(paths);
         _content = new ContentStore(paths);
+        _identityStore = new ModrinthCacheStore(paths);
+        _identities = _identityStore.Load();
         _modrinth = new ModrinthClient();
         SelectedSort = SortOptions[0];
         _launcher = new GameLauncher(paths);
@@ -1005,10 +1011,10 @@ public partial class MainViewModel : ViewModelBase
         HasFiles = ContentFiles.Count > 0;
 
         if (!IsBrowse)
-            _ = CheckContentUpdatesAsync();
+            _ = LoadContentMetadataAsync();
     }
 
-    private async Task CheckContentUpdatesAsync()
+    private async Task LoadContentMetadataAsync()
     {
         _updatesCts?.Cancel();
         _updatesCts?.Dispose();
@@ -1028,34 +1034,149 @@ public partial class MainViewModel : ViewModelBase
             var byPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var row in rows)
-                byPath[row.File.FilePath] = await Task.Run(() => ModrinthClient.Sha1Async(row.File.FilePath, cts.Token), cts.Token);
-            
-            var updates = await _modrinth.CheckUpdatesAsync(byPath.Values, loader, instance.Version, cts.Token);
-
-            if (cts.IsCancellationRequested || SelectedInstance?.Id != instance.Id || SelectedType != type)
-                return;
-            
-            foreach (var row in rows)
             {
-                if (!byPath.TryGetValue(row.File.FilePath, out var hash))
-                    continue;
-                
-                if (!updates.TryGetValue(hash, out var version))
-                    continue;
-                
-                var current = version.Files.Any(file => string.Equals(file.Hashes.Sha1, hash,  StringComparison.OrdinalIgnoreCase));
+                var hash = await Sha1ForAsync(row.File, cts.Token);
 
-                row.Update = current ? null : version;
+                if (hash is not null)
+                    byPath[row.File.FilePath] = hash;
             }
-        }
+
+            try
+            {
+                await LoadIdentitiesAsync(rows, byPath, instance.Id, type, cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                AppendLog("could not identify installed content: " + ex.Message);
+            }
+
+            try
+            {
+                var updates = await _modrinth.CheckUpdatesAsync(byPath.Values, loader, instance.Version, cts.Token);
+
+                if (cts.IsCancellationRequested ||
+                    SelectedInstance?.Id != instance.Id ||
+                    SelectedType != type)
+                {
+                    return;
+                }
+
+                foreach (var row in rows)
+                {
+                    if (!byPath.TryGetValue(row.File.FilePath, out var hash))
+                        continue;
+
+                    if (!updates.TryGetValue(hash, out var version))
+                        continue;
+
+                    var current = version.Files.Any(file =>
+                        string.Equals(file.Hashes.Sha1, hash, StringComparison.OrdinalIgnoreCase));
+
+                    row.Update = current ? null : version;
+                }
+            }
+
+            catch (OperationCanceledException)
+            {
+                
+            }
+            catch (Exception ex)
+            {
+                AppendLog("couldn't check updates: " + ex.Message);
+            }
+        } 
         catch (OperationCanceledException)
         {
-            
+
         }
         catch (Exception ex)
         {
-            AppendLog("couldn't check updates: " + ex.Message);
+            AppendLog("couldn't refresh content: " + ex.Message);
+        }
+    }
+
+    private async Task<string?> Sha1ForAsync(ContentFile file, CancellationToken ct)
+    {
+        var normalized = file.FilePath.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) ? file.FilePath[..^".disabled".Length] : file.FilePath;
+
+        var info = new FileInfo(file.FilePath);
+
+        if (!info.Exists)
+            return null;
+        
+        if (_hashCache.TryGetValue(normalized, out var cached) && cached.Length == info.Length && cached.Modified == info.LastWriteTimeUtc)
+            return cached.Sha1;
+        
+        var hash = await ModrinthClient.Sha1Async(file.FilePath, ct);
+        _hashCache[normalized] = (info.Length, info.LastWriteTimeUtc, hash);
+        return hash;
+    } 
+
+    private async Task LoadIdentitiesAsync(IReadOnlyList<ContentRow> rows, IReadOnlyDictionary<string, string> byPath, string instanceId, ContentType type, CancellationToken ct)
+    {
+        var missing = new List<string>();
+
+        foreach (var row in rows)
+        {
+            if (!byPath.TryGetValue(row.File.FilePath, out var hash))
+                continue;
+            
+            if (_identities.TryGetValue(hash, out var identity))
+            {
+                row.Identity = identity;
+                continue;
+            }
+
+            if (!_identityMisses.Contains(hash))
+                missing.Add(hash);
         }
 
+        missing = missing.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        if (missing.Count == 0)
+            return;
+        
+        var versions = await _modrinth.GetVersionsByHashesAsync(missing, ct);
+
+        var projectIds = versions.Values.Select(version => version.ProjectId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        var projects = projectIds.Count == 0 ? new Dictionary<string, ModrinthProject>(StringComparer.OrdinalIgnoreCase) : await _modrinth.GetProjectsAsync(projectIds, ct);
+
+        if (ct.IsCancellationRequested || SelectedInstance?.Id != instanceId || SelectedType != type)
+            return;
+        
+
+        var added = false;
+
+        foreach (var hash in missing)
+        {
+            if (!versions.TryGetValue(hash, out var version) || !projects.TryGetValue(version.ProjectId, out var project))
+            {
+                _identityMisses.Add(hash);
+                continue;
+            }
+
+            _identities[hash] = new ContentIdentity(project.Id, project.Title, project.IconUrl ?? string.Empty, version.VersionNumber);
+
+            added = true;
+        }
+
+        foreach (var row in rows)
+        {
+            if (!byPath.TryGetValue(row.File.FilePath, out var hash))
+                continue;
+            
+            if (_identities.TryGetValue(hash, out var identity))
+                row.Identity = identity;
+        }
+
+        if (added)
+        {
+            _identityStore.Save(_identities);
+        }
     }
 }

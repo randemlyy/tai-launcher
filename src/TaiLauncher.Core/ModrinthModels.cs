@@ -147,3 +147,21 @@ public sealed class ModrinthCategory
     [JsonPropertyName("header")]
     public string Header { get; init; } = "";
 }
+
+public sealed class ModrinthProject
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = "";
+
+    [JsonPropertyName("slug")]
+    public string Slug { get; init; } = "";
+
+    [JsonPropertyName("title")]
+    public string Title { get; init; } = "";
+
+    [JsonPropertyName("icon_url")]
+    public string IconUrl { get; init; } = "";
+
+    [JsonPropertyName("project_type")]
+    public string ProjectType { get; init; } = "";
+}

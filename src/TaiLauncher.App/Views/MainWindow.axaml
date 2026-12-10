@@ -335,26 +335,32 @@
                                                 CornerRadius="4"
                                                 Background="#1c1e23"
                                                 ClipToBounds="True">
-                                            <TextBlock Text="{Binding Initial}"
-                                                       FontSize="11"
-                                                       Foreground="#8b909a"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
+                                            <Panel>
+                                                <TextBlock Text="{Binding Initial}"
+                                                        FontSize="11"
+                                                        Foreground="#8b909a"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center" />
+                                                <controls:RemoteImage Url="{Binding IconUrl}"
+                                                                    Stretch="UniformToFill" />
+                                            </Panel>
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}"
-                                                       FontSize="13"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding State}"
-                                                       FontSize="11"
-                                                       Foreground="#8b909a" />
+                                            <TextBlock Text="{Binding DisplayName}"
+                                                    ToolTip.Tip="{Binding FileName}"
+                                                    FontSize="13"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding DetailText}"
+                                                    FontSize="11"
+                                                    Foreground="#8b909a"
+                                                    TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
                                             <TextBlock Text="{Binding VersionText}"
-                                                       FontSize="11"
-                                                       Foreground="{DynamicResource AccentFillColorDefaultBrush}"
-                                                       VerticalAlignment="Center"
-                                                       IsVisible="{Binding HasUpdate}" />
+                                                    FontSize="11"
+                                                    Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                                    VerticalAlignment="Center"
+                                                    IsVisible="{Binding HasUpdate}" />
                                             <Button Classes="switch"
                                                     Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleFileCommand}"
                                                     CommandParameter="{Binding}"
@@ -367,15 +373,15 @@
                                                             Background="{DynamicResource AccentFillColorDefaultBrush}"
                                                             IsVisible="{Binding File.IsEnabled}" />
                                                     <Ellipse Width="12" Height="12"
-                                                             Fill="#8b909a"
-                                                             HorizontalAlignment="Left"
-                                                             Margin="2,0,0,0"
-                                                             IsVisible="{Binding !File.IsEnabled}" />
+                                                            Fill="#8b909a"
+                                                            HorizontalAlignment="Left"
+                                                            Margin="2,0,0,0"
+                                                            IsVisible="{Binding !File.IsEnabled}" />
                                                     <Ellipse Width="12" Height="12"
-                                                             Fill="#ffffff"
-                                                             HorizontalAlignment="Right"
-                                                             Margin="0,0,2,0"
-                                                             IsVisible="{Binding File.IsEnabled}" />
+                                                            Fill="#ffffff"
+                                                            HorizontalAlignment="Right"
+                                                            Margin="0,0,2,0"
+                                                            IsVisible="{Binding File.IsEnabled}" />
                                                 </Panel>
                                             </Button>
                                         </StackPanel>

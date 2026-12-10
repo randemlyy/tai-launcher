@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
+
 
 namespace TaiLauncher.Core;
 
@@ -49,7 +51,7 @@ public sealed class ModrinthClient : IDisposable
     {
         if (_categories is not null)
             return _categories;
-        
+
         _categories = await _http.GetFromJsonAsync<List<ModrinthCategory>>($"{BaseUrl}/tag/category", ct) ?? [];
         return _categories;
     }
@@ -143,7 +145,7 @@ public sealed class ModrinthClient : IDisposable
 
         if (!string.IsNullOrWhiteSpace(loader))
             body["loaders"] = new[] { loader };
-        
+
         if (!string.IsNullOrWhiteSpace(gameVersion))
             body["game_versions"] = new[] { gameVersion };
 
@@ -153,6 +155,58 @@ public sealed class ModrinthClient : IDisposable
         return await response.Content.ReadFromJsonAsync<Dictionary<string, ModrinthVersion>>(ct)
             ?? new Dictionary<string, ModrinthVersion>();
     }
+
+    public async Task<IReadOnlyDictionary<string, ModrinthVersion>> GetVersionsByHashesAsync(IEnumerable<string> sha1, CancellationToken ct = default)
+    {
+        var hashes = sha1.Where(hash => !string.IsNullOrWhiteSpace(hash)).Select(hash => hash.ToLowerInvariant()).Distinct().ToList();
+
+        if (hashes.Count == 0)
+            return new Dictionary<string, ModrinthVersion>();
+
+        var body = new Dictionary<string, object>
+        {
+            ["hashes"] = hashes,
+            ["algorithm"] = "sha1"
+        };
+
+        using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files", body, ct);
+        response.EnsureSuccessStatusCode();
+
+        var versions = await response.Content.ReadFromJsonAsync<Dictionary<string, ModrinthVersion>>(ct)
+            ?? new Dictionary<string, ModrinthVersion>();
+
+        var result = new Dictionary<string, ModrinthVersion>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in versions)
+            result[item.Key.ToLowerInvariant()] = item.Value;
+
+        return result;
+    }
+
+    public async Task<IReadOnlyDictionary<string, ModrinthProject>> GetProjectsAsync(
+        IEnumerable<string> ids,
+        CancellationToken ct = default)
+    {
+        var wanted = ids
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var projects = new Dictionary<string, ModrinthProject>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var chunk in wanted.Chunk(100))
+        {
+            var json = JsonSerializer.Serialize(chunk);
+            var url = $"{BaseUrl}/projects?ids={Uri.EscapeDataString(json)}";
+            var found = await _http.GetFromJsonAsync<List<ModrinthProject>>(url, ct) ?? [];
+
+            foreach (var project in found)
+                projects[project.Id] = project;
+        }
+
+        return projects;
+    }
+
 
     public static async Task<string> Sha1Async(string path, CancellationToken ct = default)
     {

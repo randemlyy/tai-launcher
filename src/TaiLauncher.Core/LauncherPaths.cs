@@ -9,6 +9,8 @@ public sealed class LauncherPaths
     public string SettingsFile => Path.Combine(Root, "settings.json");
     public string Logs => Path.Combine(Root, "logs");
 
+    public string ModrinthCache => Path.Combine(Root, "modrinth-cache.json");
+
     public LauncherPaths(string? root = null)
     {
         Root = root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TaiLauncher");
