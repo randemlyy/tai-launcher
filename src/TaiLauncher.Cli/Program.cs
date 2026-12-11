@@ -53,14 +53,14 @@ static async Task Modrinth(string[] args, LauncherPaths paths)
             var loader = args.ElementAtOrDefault(3);
             var mc = args.ElementAtOrDefault(4);
 
-            var hits = await client.SearchAsync(new ModrinthSearchQuery
+            var page = await client.SearchAsync(new ModrinthSearchQuery
             {
                 Text = text,
                 Loader = loader,
                 GameVersion = mc,
             });
 
-            foreach (var hit in hits)
+            foreach (var hit in page.Hits)
                 Console.WriteLine($"{hit.Title}  {hit.Downloads:N0}  {hit.Slug}");
 
             break;

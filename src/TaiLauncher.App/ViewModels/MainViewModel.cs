@@ -34,7 +34,12 @@ public partial class MainViewModel : ViewModelBase
     private readonly Dictionary<ContentType, List<CategoryOption>> _categoryCache = new();
     private readonly ModrinthCacheStore _identityStore;
     private readonly Dictionary<string, ContentIdentity> _identities;
-    private readonly Dictionary<string, (long Length, DateTime Modified, string Sha1)> _hashCache = new(StringComparer.OrdinalIgnoreCase);    private readonly HashSet<string> _identityMisses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (long Length, DateTime Modified, string Sha1)> _hashCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _identityMisses = new(StringComparer.OrdinalIgnoreCase);
+
+    private const int PageSize = 20;
+    private ModrinthSearchQuery? _lastQuery;
+    private int _fetched;
 
     private LaunchSession? _session;
 
@@ -116,6 +121,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanInstall))]
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
+    [NotifyPropertyChangedFor(nameof(CanLoadMore))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -153,10 +159,17 @@ public partial class MainViewModel : ViewModelBase
     public partial string SearchText { get; set; } = "";
 
     [ObservableProperty]
-    public partial bool IsSearching { get; set;}
+    [NotifyPropertyChangedFor(nameof(CanLoadMore))]
+    public partial bool IsSearching { get; set; }
 
     [ObservableProperty]
     public partial bool HasResults { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLoadMore))]
+    public partial bool HasMore { get; set; }
+
+    public bool CanLoadMore => HasMore && !IsSearching && !IsBusy;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedHit))]
@@ -232,7 +245,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task Search()
     {
-        if (SelectedInstance is null || IsSearching || IsBusy)
+        if (SelectedInstance is not { } instance || IsSearching || IsBusy)
             return;
 
         IsSearching = true;
@@ -241,6 +254,17 @@ public partial class MainViewModel : ViewModelBase
         {
             var text = SearchText.Trim();
             var category = SelectedCategory?.Slug;
+            var type = SelectedType;
+            var query = new ModrinthSearchQuery
+            {
+                Text = text,
+                ProjectType = type.ProjectType(),
+                Category = category,
+                Loader = type == ContentType.Mod ? LoaderSlug(instance.Loader) : null,
+                GameVersion = instance.Version,
+                Index = SelectedSort?.Index ?? "downloads",
+                Limit = PageSize,
+            };
 
             Status = text.Length == 0
                 ? category is null
@@ -248,29 +272,21 @@ public partial class MainViewModel : ViewModelBase
                     : "loading popular picks in that category..."
                 : $"searching for {text}...";
 
-            var results = await _modrinth.SearchAsync(new ModrinthSearchQuery
-            {
-                Text = text,
-                ProjectType = SelectedType.ProjectType(),
-                Category = category,
-                Loader = SelectedType == ContentType.Mod ? LoaderSlug(SelectedInstance.Loader) : null,
-                GameVersion = SelectedInstance.Version,
-                Index = SelectedSort?.Index ?? "downloads",
-                Limit = 20,
-            });
+            var page = await _modrinth.SearchAsync(query);
 
-            SearchResults.Clear();
-            SelectedHit = null;
+            if (SelectedInstance?.Id != instance.Id || SelectedType != type)
+                return;
 
-            foreach (var hit in results)
-                SearchResults.Add(hit);
+            _lastQuery = query;
+            _fetched = page.Hits.Count;
+            ApplyResults(page, append: false);
 
-            var scope = SelectedCategory?.Slug is null ? "" : $" in {SelectedCategory.Label}";
-            
-            HasResults = SearchResults.Count > 0;
+            var scope = SelectedCategory?.Label is { } label ? $" in {label}" : "";
             Status = !HasResults
                 ? "nothing matched, try another category or fewer words"
-                : SearchResults.Count == 1 ? $"1 result{scope}" : $"{SearchResults.Count} results{scope}";
+                : page.TotalHits == 1
+                    ? $"1 result{scope}"
+                    : $"{page.TotalHits} results{scope}";
         }
         catch (Exception ex)
         {
@@ -281,6 +297,57 @@ public partial class MainViewModel : ViewModelBase
         {
             IsSearching = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task LoadMore()
+    {
+        if (_lastQuery is not { } query || !HasMore || IsSearching || IsBusy || SelectedInstance is not { } instance)
+            return;
+
+        IsSearching = true;
+
+        try
+        {
+            var type = SelectedType;
+            Status = "loading more...";
+
+            var page = await _modrinth.SearchAsync(query with { Offset = _fetched });
+
+            if (SelectedInstance?.Id != instance.Id || SelectedType != type)
+                return;
+
+            _fetched += page.Hits.Count;
+            ApplyResults(page, append: true);
+
+            Status = $"showing {SearchResults.Count} of {page.TotalHits}";
+        }
+        catch (Exception ex)
+        {
+            Status = "Modrinth didn't answer, try again";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsSearching = false;
+        }
+    }
+
+    private void ApplyResults(ModrinthSearchResponse page, bool append)
+    {
+        if (!append)
+        {
+            SearchResults.Clear();
+            SelectedHit = null;
+        }
+
+        var seen = SearchResults.Select(hit => hit.ProjectId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var hit in page.Hits.Where(hit => seen.Add(hit.ProjectId)))
+            SearchResults.Add(hit);
+
+        HasResults = SearchResults.Count > 0;
+        HasMore = page.Hits.Count > 0 && _fetched < page.TotalHits;
     }
 
     [RelayCommand]

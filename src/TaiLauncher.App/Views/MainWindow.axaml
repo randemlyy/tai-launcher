@@ -479,16 +479,19 @@
                         </StackPanel>
                     </Grid>
 
-                    <StackPanel Grid.Row="2"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Right"
-                                Spacing="8"
-                                Margin="0,8,0,0"
-                                IsVisible="{Binding IsBrowse}">
-                        <Button Content="Install selected"
+                    <Grid Grid.Row="2"
+                          ColumnDefinitions="*,Auto"
+                          Margin="0,8,0,0"
+                          IsVisible="{Binding IsBrowse}">
+                        <Button Content="Load more"
+                                HorizontalAlignment="Left"
+                                Command="{Binding LoadMoreCommand}"
+                                IsVisible="{Binding CanLoadMore}" />
+                        <Button Grid.Column="1"
+                                Content="Install selected"
                                 Command="{Binding InstallSelectedCommand}"
                                 IsEnabled="{Binding CanInstall}" />
-                    </StackPanel>
+                    </Grid>
                 </Grid>
 
                 <Grid Grid.Row="2"

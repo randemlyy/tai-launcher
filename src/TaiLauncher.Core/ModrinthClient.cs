@@ -22,7 +22,7 @@ public sealed class ModrinthClient : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("TaiLauncher/0.1.0 (github.com/randem/tai-launcher)");
     }
 
-    public async Task<IReadOnlyList<ModrinthSearchHit>> SearchAsync(ModrinthSearchQuery query, CancellationToken ct = default)
+    public async Task<ModrinthSearchResponse> SearchAsync(ModrinthSearchQuery query, CancellationToken ct = default)
     {
         var facets = new List<string>();
 
@@ -43,8 +43,7 @@ public sealed class ModrinthClient : IDisposable
         if (facets.Count > 0)
             url += $"&facets={Uri.EscapeDataString($"[{string.Join(",", facets)}]")}";
 
-        var result = await _http.GetFromJsonAsync<ModrinthSearchResponse>(url, ct);
-        return result?.Hits ?? [];
+        return await _http.GetFromJsonAsync<ModrinthSearchResponse>(url, ct) ?? new();
     }
 
     public async Task<IReadOnlyList<ModrinthCategory>> GetCategoriesAsync(CancellationToken ct = default)

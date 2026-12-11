@@ -18,6 +18,9 @@ public sealed class ModrinthSearchResponse
 {
     [JsonPropertyName("hits")]
     public List<ModrinthSearchHit> Hits { get; init; } = [];
+
+    [JsonPropertyName("total_hits")]
+    public int TotalHits { get; init; }
 }
 
 public sealed class ModrinthSearchHit
