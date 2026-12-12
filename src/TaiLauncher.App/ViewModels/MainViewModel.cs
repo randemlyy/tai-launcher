@@ -386,19 +386,21 @@ public partial class MainViewModel : ViewModelBase
 
             var plan = await _modrinth.ResolveAsync(latest, loader, instance.Version, _cts.Token);
             var dir = _paths.InstanceContent(instance.Id, type);
+            var totalBytes = plan.Sum(version => version.PrimaryFile?.Size ?? 0);
+            var startBytes = 0L;
             var done = 0;
 
             foreach (var version in plan)
             {
-                done++;
-                Status = $"installing {version.Name} ({done}/{plan.Count})";
-
-                var index = done - 1;
-                var progress = new Progress<double>(percent => ProgressPercent = (index + percent / 100) * 100 / plan.Count);
+                var index = done++;
+                var progress = JobProgress(hit.Title, index, plan.Count, startBytes, totalBytes);
 
                 await _modrinth.DownloadAsync(version, dir, progress, _cts.Token);
+                startBytes += version.PrimaryFile?.Size ?? 0;
+                startBytes = totalBytes > 0 ? Math.Min(startBytes, totalBytes) : startBytes;
             }
 
+            _cts.Token.ThrowIfCancellationRequested();
             RefreshContent();
 
             Status = plan.Count == 1
@@ -407,6 +409,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
+            RefreshContent();
             Status = "Cancelled";
         }
         catch (Exception ex)
@@ -431,6 +434,27 @@ public partial class MainViewModel : ViewModelBase
         "NeoForge" => "neoforge",
         _ => null,
     };
+
+    private IProgress<FileProgress> JobProgress(
+        string title,
+        int index,
+        int total,
+        long startBytes,
+        long totalBytes) =>
+        new Progress<FileProgress>(file =>
+        {
+            var bytes = totalBytes > 0
+                ? Math.Min(startBytes + file.BytesDone, totalBytes)
+                : startBytes + file.BytesDone;
+
+            ProgressPercent = totalBytes > 0
+                ? Math.Clamp(bytes * 100.0 / totalBytes, 0, 100)
+                : Math.Clamp((index + file.Percent / 100) * 100 / total, 0, 100);
+
+            Status = totalBytes > 0
+                ? $"{title} · {index + 1} of {total} · {bytes / 1_000_000.0:0.0} / {totalBytes / 1_000_000.0:0.0} MB"
+                : $"{title} · {index + 1} of {total}";
+        });
 
     [RelayCommand]
     private void ToggleFile(ContentRow? row)
@@ -481,19 +505,19 @@ public partial class MainViewModel : ViewModelBase
 
             var plan = await _modrinth.ResolveAsync(update, loader, instance.Version, _cts.Token);
             var dir = _paths.InstanceContent(instance.Id, type);
+            var totalBytes = plan.Sum(version => version.PrimaryFile?.Size ?? 0);
+            var startBytes = 0L;
             var downloaded = new List<string>();
             var done = 0;
 
             foreach (var version in plan)
             {
-                done++;
-                Status = $"updating {version.Name} ({done}/{plan.Count})";
-
-                var index = done - 1;
-                var progress = new Progress<double>(percent =>
-                    ProgressPercent = (index + percent / 100) * 100 / plan.Count);
+                var index = done++;
+                var progress = JobProgress(update.Name, index, plan.Count, startBytes, totalBytes);
 
                 var path = await _modrinth.DownloadAsync(version, dir, progress, _cts.Token);
+                startBytes += version.PrimaryFile?.Size ?? 0;
+                startBytes = totalBytes > 0 ? Math.Min(startBytes, totalBytes) : startBytes;
 
                 if (!old.IsEnabled && version.Id == update.Id)
                 {
@@ -505,6 +529,8 @@ public partial class MainViewModel : ViewModelBase
                 downloaded.Add(path);
             }
 
+            _cts.Token.ThrowIfCancellationRequested();
+
             if (!downloaded.Contains(old.FilePath, StringComparer.OrdinalIgnoreCase))
                 File.Delete(old.FilePath);
 
@@ -513,6 +539,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
+            RefreshContent();
             Status = "Cancelled";
         }
         catch (Exception ex)
@@ -875,6 +902,10 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void Cancel()
     {
+        if (!IsBusy)
+            return;
+
+        Status = "cancelling...";
         _cts?.Cancel();
         _session?.Cancel();
     }

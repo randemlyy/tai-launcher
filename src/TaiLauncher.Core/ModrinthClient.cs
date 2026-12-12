@@ -85,7 +85,7 @@ public sealed class ModrinthClient : IDisposable
         return result;
     }
 
-    public async Task<string> DownloadAsync(ModrinthVersion version, string directory, IProgress<double>? progress = null, CancellationToken ct = default)
+    public async Task<string> DownloadAsync(ModrinthVersion version, string directory, IProgress<FileProgress>? progress = null, CancellationToken ct = default)
     {
         var file = version.PrimaryFile ?? throw new InvalidOperationException($"no file for {version.Name}");
 
@@ -93,40 +93,59 @@ public sealed class ModrinthClient : IDisposable
         var path = Path.Combine(directory, file.Filename);
         var temp = path + ".part";
 
-        using (var response = await _http.GetAsync(file.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+        try
         {
-            response.EnsureSuccessStatusCode();
-
-            var total = response.Content.Headers.ContentLength ?? file.Size;
-            var buffer = new byte[81920];
-            var done = 0L;
-
-            await using var source = await response.Content.ReadAsStreamAsync(ct);
-            await using var target = File.Create(temp);
-
-            int read;
-
-            while ((read = await source.ReadAsync(buffer, ct)) > 0)
+            using (var response = await _http.GetAsync(file.Url, HttpCompletionOption.ResponseHeadersRead, ct))
             {
-                await target.WriteAsync(buffer.AsMemory(0, read), ct);
-                done += read;
-                progress?.Report(total > 0 ? done * 100.0 / total : 0);
-            }
-        }
+                response.EnsureSuccessStatusCode();
 
-        if (!string.IsNullOrEmpty(file.Hashes.Sha1))
+                var total = response.Content.Headers.ContentLength ?? file.Size;
+                var buffer = new byte[81920];
+                var done = 0L;
+
+                await using var source = await response.Content.ReadAsStreamAsync(ct);
+                await using var target = File.Create(temp);
+
+                int read;
+
+                while ((read = await source.ReadAsync(buffer, ct)) > 0)
+                {
+                    await target.WriteAsync(buffer.AsMemory(0, read), ct);
+                    done += read;
+                    progress?.Report(new FileProgress(done, total));
+                }
+            }
+
+            if (!string.IsNullOrEmpty(file.Hashes.Sha1))
+            {
+                var hash = await Sha1Async(temp, ct);
+
+                if (!string.Equals(hash, file.Hashes.Sha1, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"hash mismatch on {file.Filename}, redownload it");
+            }
+
+            File.Move(temp, path, overwrite: true);
+            return path;
+        }
+        catch
         {
-            var hash = await Sha1Async(temp, ct);
-
-            if (!string.Equals(hash, file.Hashes.Sha1, StringComparison.OrdinalIgnoreCase))
-            {
-                File.Delete(temp);
-                throw new InvalidOperationException($"hash mismatch on {file.Filename}, re-download it");
-            }
+            TryDelete(temp);
+            throw;
         }
+    }
 
-        File.Move(temp, path, overwrite: true);
-        return path;
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     public async Task<IReadOnlyDictionary<string, ModrinthVersion>> CheckUpdatesAsync(IEnumerable<string> sha1, string? loader, string? gameVersion ,CancellationToken ct = default)

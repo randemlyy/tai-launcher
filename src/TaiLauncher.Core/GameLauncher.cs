@@ -35,7 +35,7 @@ public sealed class GameLauncher
 
         _launcher.ByteProgressChanged += (_, e) =>
         {
-            _bytesDone = e.ProgressedBytes;
+            _bytesDone = e.TotalBytes > 0 ? Math.Min(e.ProgressedBytes, e.TotalBytes) : e.ProgressedBytes;
             _bytesTotal = e.TotalBytes;
             ProgressChanged?.Invoke(new DownloadProgress(_filesDone, _filesTotal, _bytesDone, _bytesTotal));
         };
@@ -79,7 +79,8 @@ public sealed class GameLauncher
 		}),
 		ByteProgress = new Progress<ByteProgress>(e =>
 		{
-			ProgressChanged?.Invoke(new DownloadProgress(_filesDone, _filesTotal, e.ProgressedBytes, e.TotalBytes));
+			var done = e.TotalBytes > 0 ? Math.Min(e.ProgressedBytes, e.TotalBytes) : e.ProgressedBytes;
+			ProgressChanged?.Invoke(new DownloadProgress(_filesDone, _filesTotal, done, e.TotalBytes));
 		}),
 		InstallerOutput = new Progress<string>(line => LogReceived?.Invoke(line)),
 	};
@@ -114,6 +115,11 @@ public sealed class GameLauncher
 
     public async Task<string> PrepareAsync(Instance instance, CancellationToken cancellationToken = default)
     {
+        _filesDone = 0;
+        _filesTotal = 0;
+        _bytesDone = 0;
+        _bytesTotal = 0;
+
         switch (instance.Loader)
         {
             case "Fabric":
