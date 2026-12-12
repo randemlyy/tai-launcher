@@ -558,23 +558,30 @@
                                         VerticalAlignment="Center" />
                             </StackPanel>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <StackPanel Spacing="6">
-                                    <TextBlock Text="Minecraft version" Classes="field" />
-                                    <AutoCompleteBox Text="{Binding SelectedInstance.Version, Mode=TwoWay}"
-                                                     ItemsSource="{Binding Versions}"
-                                                     PlaceholderText="1.21.4"
-                                                     FilterMode="Contains"
-                                                     MinimumPrefixLength="0"
-                                                     MaxDropDownHeight="240" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Spacing="6">
-                                    <TextBlock Text="Loader" Classes="field" />
-                                    <ComboBox ItemsSource="{Binding LoaderOptions}"
-                                              SelectedItem="{Binding SelectedInstance.Loader}"
-                                              HorizontalAlignment="Stretch" />
-                                </StackPanel>
-                            </Grid>
+                             <StackPanel Spacing="6">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Minecraft version" Classes="field" />
+                                        <AutoCompleteBox Text="{Binding SelectedInstance.Version, Mode=TwoWay}"
+                                                         ItemsSource="{Binding Versions}"
+                                                         PlaceholderText="1.21.4"
+                                                         FilterMode="Contains"
+                                                         MinimumPrefixLength="0"
+                                                         MaxDropDownHeight="240" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="6">
+                                        <TextBlock Text="Loader" Classes="field" />
+                                        <ComboBox ItemsSource="{Binding LoaderOptions}"
+                                                  SelectedItem="{Binding SelectedInstance.Loader}"
+                                                  HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="Changing version or loader keeps your worlds and mods. Mods may stop working."
+                                           FontSize="11"
+                                           Foreground="#8b909a"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="Memory (MB)" Classes="field" />
@@ -585,9 +592,17 @@
 
                             <Expander Header="Advanced" FontSize="13" HorizontalAlignment="Stretch">
                                 <StackPanel Spacing="6" Margin="0,10,0,0">
-                                    <TextBlock Text="Java path" Classes="field" />
-                                    <TextBox Text="{Binding SelectedInstance.JavaPath}"
-                                             PlaceholderText="Bundled runtime (leave blank)" />
+                                    <TextBlock Text="Java runtime" Classes="field" />
+                                    <AutoCompleteBox Text="{Binding SelectedInstance.JavaPath, Mode=TwoWay}"
+                                                     ItemsSource="{Binding JavaPaths}"
+                                                     PlaceholderText="Bundled runtime (leave blank)"
+                                                     FilterMode="Contains"
+                                                     MinimumPrefixLength="0"
+                                                     MaxDropDownHeight="240" />
+                                    <TextBlock Text="Leave blank to use the bundled runtime."
+                                               FontSize="11"
+                                               Foreground="#8b909a"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                             </Expander>
 

@@ -51,6 +51,8 @@ public partial class MainViewModel : ViewModelBase
 
     public ObservableCollection<CategoryOption> CategoryOptions { get; } = new();
 
+    public ObservableCollection<string> JavaPaths { get; } = new();
+
     public SortOption[] SortOptions { get; } =
     [
         new("Downloads", "downloads"),
@@ -618,6 +620,7 @@ public partial class MainViewModel : ViewModelBase
         _modrinth = new ModrinthClient();
         SelectedSort = SortOptions[0];
         _launcher = new GameLauncher(paths);
+        ScanJavaRuntimes();
 
         _packs = new ModpackImporter(paths, _store);
         _packs.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
@@ -690,6 +693,27 @@ public partial class MainViewModel : ViewModelBase
         catch (Exception ex)
         {
             AppendLog("Could not load the version list: " + ex.Message);
+        }
+    }
+
+    private void ScanJavaRuntimes()
+    {
+        JavaPaths.Clear();
+
+        var runtime = Path.Combine(_paths.Shared, "runtime");
+        if(!Directory.Exists(runtime))
+            return;
+
+        try
+        {
+            var paths = Directory.EnumerateFiles(runtime, "java.exe", SearchOption.AllDirectories).Where(path => string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "bin", StringComparison.OrdinalIgnoreCase)).OrderBy(path=>path, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var path in paths)
+                JavaPaths.Add(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppendLog("could not scan java runtimes: " + ex.Message);
         }
     }
 
