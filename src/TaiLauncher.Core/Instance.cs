@@ -22,5 +22,8 @@ public partial class Instance : ObservableObject
     public partial string? JavaPath { get; set; }
 
     [ObservableProperty]
+    public partial string? JvmArgs { get; set; }
+
+    [ObservableProperty]
     public partial string? IconPath { get; set; }
 }

@@ -202,6 +202,7 @@ public sealed class GameLauncher
         string gameDir,
         int ramMb = 4096,
         string? javaPath = null,
+        string? jvmArgs = null,
         CancellationToken cancellationToken = default)
     {
         var option = new MLaunchOption
@@ -214,6 +215,13 @@ public sealed class GameLauncher
             GameLauncherName = "TaiLauncher",
             GameLauncherVersion = "0.1.0",
         };
+
+        if (!string.IsNullOrWhiteSpace(jvmArgs))
+        {
+            option.ExtraJvmArguments = option.ExtraJvmArguments.Concat([MArgument.FromCommandLine(jvmArgs)]).ToArray();
+
+            LogReceived?.Invoke($"JVM args: {jvmArgs}");
+        }
 
 		var java = ResolveJava(javaPath);
 

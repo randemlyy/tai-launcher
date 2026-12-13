@@ -28,6 +28,17 @@ public sealed class InstanceStore
             result.Add(fresh);
         }
 
+        foreach (var instance in result)
+        {
+            var ram = Math.Clamp(instance.RamMb, 512, 32768);
+
+            if (ram != instance.RamMb)
+            {
+                instance.RamMb = ram;
+                Save(instance);
+            }
+        }
+
         return result;
     }
 

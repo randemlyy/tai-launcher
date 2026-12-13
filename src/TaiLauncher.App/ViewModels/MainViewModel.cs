@@ -69,7 +69,10 @@ public partial class MainViewModel : ViewModelBase
 
     public ObservableCollection<ContentRow> ContentFiles { get; } = new();
 
-    public int[] RamOptions { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
+    public string[] RamOptions { get; } = ["1024", "2048", "4096", "6144", "8192", "12288", "16384"];
+
+    [ObservableProperty]
+    public partial string RamInput { get; set; } = "4096";
 
     public string[] LoaderOptions { get; } = ["Vanilla", "Fabric", "Quilt", "Forge", "NeoForge"];
     
@@ -717,6 +720,24 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    partial void OnRamInputChanged(string value)
+    {
+        if (SelectedInstance is null)
+            return;
+
+        if (int.TryParse(value, out var ram))
+            SelectedInstance.RamMb = Math.Clamp(ram, 512, 32768);
+    }
+
+    public void RestoreRamInput()
+    {
+        if (SelectedInstance is null)
+            return;
+
+        if (!int.TryParse(RamInput, out var ram) || ram < 512 || ram > 32768)
+            RamInput = SelectedInstance.RamMb.ToString();
+    }
+
     partial void OnSelectedInstanceChanged(Instance? value)
     {
         if (_attached is not null)
@@ -726,6 +747,8 @@ public partial class MainViewModel : ViewModelBase
 
         if (_attached is not null)
             _attached.PropertyChanged += OnInstanceEdited;
+
+        RamInput = value?.RamMb.ToString() ?? "";
         
         ConfirmDelete = false;
         IsEditOpen = false;
@@ -885,12 +908,15 @@ public partial class MainViewModel : ViewModelBase
             var gameDir = _paths.InstanceGame(SelectedInstance.Id);
             var version = await _launcher.PrepareAsync(SelectedInstance, _cts.Token);
 
+            AppendLog($"launch: {version} · {SelectedInstance.RamMb} MB" + (string.IsNullOrWhiteSpace(SelectedInstance.JvmArgs) ? "" : $" · JVM {SelectedInstance.JvmArgs}"));
+
             _session = await _launcher.LaunchAsync(
                 version,
                 Username.Trim(),
                 gameDir,
                 SelectedInstance.RamMb,
                 javaPath,
+                SelectedInstance.JvmArgs,
                 _cts.Token
             );
 
@@ -943,6 +969,7 @@ public partial class MainViewModel : ViewModelBase
             Name = NextName(),
             Version = SelectedInstance?.Version ?? "1.21.4",
             RamMb = SelectedInstance?.RamMb ?? 4096,
+            JvmArgs = SelectedInstance?.JvmArgs,
         };
 
         _store.Save(instance);
@@ -965,11 +992,13 @@ public partial class MainViewModel : ViewModelBase
             Version = source.Version,
             RamMb = source.RamMb,
             JavaPath = source.JavaPath,
+            JvmArgs = source.JvmArgs
         };
 
         _store.Save(copy);
         Instances.Add(copy);
         SelectedInstance = copy;
+        Status = $"duplicated {source.Name}";
     }
 
     [RelayCommand]

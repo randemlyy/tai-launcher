@@ -59,6 +59,15 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void RamInput_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ComboBox { IsDropDownOpen: true })
+            return;
+
+        if (DataContext is MainViewModel viewModel)
+            viewModel.RestoreRamInput();
+    }
+
     private async void ImportPack_Click(object? sender, RoutedEventArgs e)
     {
         var top = TopLevel.GetTopLevel(this);

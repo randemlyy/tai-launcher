@@ -585,9 +585,16 @@
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="Memory (MB)" Classes="field" />
-                                <ComboBox ItemsSource="{Binding RamOptions}"
-                                          SelectedItem="{Binding SelectedInstance.RamMb}"
+                                <ComboBox IsEditable="True"
+                                          ItemsSource="{Binding RamOptions}"
+                                          Text="{Binding RamInput, Mode=TwoWay}"
+                                          PlaceholderText="4096"
+                                          LostFocus="RamInput_LostFocus"
                                           HorizontalAlignment="Stretch" />
+                                <TextBlock Text="Pick a preset or type any value from 512 to 32768"
+                                           FontSize="11"
+                                           Foreground="#8b909a"
+                                           TextWrapping="Wrap" />
                             </StackPanel>
 
                             <Expander Header="Advanced" FontSize="13" HorizontalAlignment="Stretch">
@@ -600,6 +607,19 @@
                                                      MinimumPrefixLength="0"
                                                      MaxDropDownHeight="240" />
                                     <TextBlock Text="Leave blank to use the bundled runtime."
+                                               FontSize="11"
+                                               Foreground="#8b909a"
+                                               TextWrapping="Wrap" />
+
+                                    <TextBlock Text="JVM arguments"
+                                               Classes="field"
+                                               Margin="0,6,0,0" />
+                                    <TextBox Text="{Binding SelectedInstance.JvmArgs, Mode=TwoWay}"
+                                             PlaceholderText="-XX:+UseG1GC"
+                                             FontFamily="Consolas"
+                                             FontSize="11"
+                                             CornerRadius="4" />
+                                    <TextBlock Text="Optional flags passed to Java. An -Xmx flag here overrides Memory."
                                                FontSize="11"
                                                Foreground="#8b909a"
                                                TextWrapping="Wrap" />
