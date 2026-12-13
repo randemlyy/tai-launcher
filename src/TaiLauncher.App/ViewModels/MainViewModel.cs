@@ -16,7 +16,7 @@ using TaiLauncher.Core;
 
 namespace TaiLauncher.App.ViewModels;
 
-public partial class MainViewModel : ViewModelBase
+public partial class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly LauncherPaths _paths;
     private readonly InstanceStore _store;
@@ -42,6 +42,7 @@ public partial class MainViewModel : ViewModelBase
     private int _fetched;
 
     private LaunchSession? _session;
+    private string? _runningInstanceId;
 
     private static readonly bool UpdatesEnabled = false;
 
@@ -121,6 +122,11 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContentTab))]
+    [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
+    [NotifyPropertyChangedFor(nameof(IsModTab))]
+    [NotifyPropertyChangedFor(nameof(IsPackTab))]
+    [NotifyPropertyChangedFor(nameof(IsShaderTab))]
     public partial bool IsLogsTab { get; set; }
 
     public bool IsContentTab => !IsLogsTab;
@@ -153,9 +159,16 @@ public partial class MainViewModel : ViewModelBase
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLaunch))]
+    public partial bool IsRunning { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsModSelected))]
     [NotifyPropertyChangedFor(nameof(IsPackSelected))]
     [NotifyPropertyChangedFor(nameof(IsShaderSelected))]
+    [NotifyPropertyChangedFor(nameof(IsModTab))]
+    [NotifyPropertyChangedFor(nameof(IsPackTab))]
+    [NotifyPropertyChangedFor(nameof(IsShaderTab))]
     [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
     [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial ContentType SelectedType { get; set; } = ContentType.Mod;
@@ -163,6 +176,9 @@ public partial class MainViewModel : ViewModelBase
     public bool IsModSelected => SelectedType == ContentType.Mod;
     public bool IsPackSelected => SelectedType == ContentType.ResourcePack;
     public bool IsShaderSelected => SelectedType == ContentType.Shader;
+    public bool IsModTab => IsContentTab && IsModSelected;
+    public bool IsPackTab => IsContentTab && IsPackSelected;
+    public bool IsShaderTab => IsContentTab && IsShaderSelected;
     public string EmptyText => SelectedType.EmptyText();
 
     [ObservableProperty]
@@ -172,11 +188,15 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInstalledMode))]
+    [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
     public partial bool IsBrowse { get; set; }
 
     public bool IsInstalledMode => !IsBrowse;
+    public bool IsInstalledTab => IsContentTab && IsInstalledMode;
+    public bool IsBrowseTab => IsContentTab && IsBrowse;
     public bool HasInstance => SelectedInstance is not null;
-    public bool CanLaunch => HasInstance && !IsBusy;
+    public bool CanLaunch => HasInstance && !IsBusy && !IsRunning;
     public string SearchPlaceholder => SelectedInstance is null
         ? "Search Modrinth"
         : SelectedType == ContentType.Mod
@@ -391,67 +411,44 @@ public partial class MainViewModel : ViewModelBase
 
         if (type == ContentType.Mod && loader is null)
         {
-            Status = "this instance is Vanilla, mods need Fabric, Forge, Quilt or NeoForge";
+            Status = "This instance is Vanilla; mods need Fabric, Forge, Quilt, or NeoForge";
             return;
         }
 
-        IsBusy = true;
-        ProgressPercent = 0;
-        _cts = new CancellationTokenSource();
-
-        try
+        await RunBusyAsync(async ct =>
         {
-            Status = $"finding {hit.Title}...";
+            Status = $"Finding {hit.Title}...";
 
-            var versions = await _modrinth.GetVersionsAsync(hit.ProjectId, loader, instance.Version, _cts.Token);
-            var latest = versions.OrderByDescending(version => version.VersionType == "release").ThenByDescending(version => version.DatePublished).FirstOrDefault();
+            var versions = await _modrinth.GetVersionsAsync(hit.ProjectId, loader, instance.Version, ct);
+            var latest = versions
+                .OrderByDescending(version => version.VersionType == "release")
+                .ThenByDescending(version => version.DatePublished)
+                .FirstOrDefault();
 
             if (latest is null)
             {
-                Status = $"no {instance.Version} build of {hit.Title}, try another version";
+                Status = $"No {instance.Version} build of {hit.Title}; try another version";
                 return;
             }
 
-            var plan = await _modrinth.ResolveAsync(latest, loader, instance.Version, _cts.Token);
+            var plan = await _modrinth.ResolveAsync(latest, loader, instance.Version, ct);
             var dir = _paths.InstanceContent(instance.Id, type);
-            var totalBytes = plan.Sum(version => version.PrimaryFile?.Size ?? 0);
-            var startBytes = 0L;
-            var done = 0;
 
-            foreach (var version in plan)
+            try
             {
-                var index = done++;
-                var progress = JobProgress(hit.Title, index, plan.Count, startBytes, totalBytes);
-
-                await _modrinth.DownloadAsync(version, dir, progress, _cts.Token);
-                startBytes += version.PrimaryFile?.Size ?? 0;
-                startBytes = totalBytes > 0 ? Math.Min(startBytes, totalBytes) : startBytes;
+                await DownloadPlanAsync(plan, dir, hit.Title, ct);
+                RefreshContent();
+            }
+            catch (OperationCanceledException)
+            {
+                RefreshContent();
+                throw;
             }
 
-            _cts.Token.ThrowIfCancellationRequested();
-            RefreshContent();
-
             Status = plan.Count == 1
-                ? $"installed {latest.Name}"
-                : $"installed {latest.Name} + {plan.Count - 1} {(plan.Count == 2 ? "dependency" : "dependencies")}";
-        }
-        catch (OperationCanceledException)
-        {
-            RefreshContent();
-            Status = "Cancelled";
-        }
-        catch (Exception ex)
-        {
-            Status = $"could not install {hit.Title}, try again";
-            AppendLog(ex.ToString());
-        }
-        finally
-        {
-            IsBusy = false;
-            ProgressPercent = 0;
-            _cts.Dispose();
-            _cts = null;
-        }
+                ? $"Installed {latest.Name}"
+                : $"Installed {latest.Name} + {plan.Count - 1} {(plan.Count == 2 ? "dependency" : "dependencies")}";
+        }, _ => $"Could not install {hit.Title}, try again");
     }
 
     private static string? LoaderSlug(string loader) => loader switch
@@ -484,16 +481,87 @@ public partial class MainViewModel : ViewModelBase
                 : $"{title} · {index + 1} of {total}";
         });
 
+    private async Task RunBusyAsync(Func<CancellationToken, Task> work, Func<Exception, string> onError)
+    {
+        if (IsBusy)
+            return;
+
+        IsBusy = true;
+        ProgressPercent = 0;
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            await work(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            Status = onError(ex);
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressPercent = 0;
+            _cts.Dispose();
+            _cts = null;
+        }
+    }
+
+    private async Task<List<string>> DownloadPlanAsync(
+        IReadOnlyList<ModrinthVersion> plan,
+        string dir,
+        string title,
+        CancellationToken ct,
+        Func<ModrinthVersion, string, string>? onDownloaded = null)
+    {
+        var totalBytes = plan.Sum(version => version.PrimaryFile?.Size ?? 0);
+        var startBytes = 0L;
+        var downloaded = new List<string>(plan.Count);
+
+        for (var i = 0; i < plan.Count; i++)
+        {
+            var version = plan[i];
+            var progress = JobProgress(title, i, plan.Count, startBytes, totalBytes);
+            var path = await _modrinth.DownloadAsync(version, dir, progress, ct);
+
+            startBytes += version.PrimaryFile?.Size ?? 0;
+            if (totalBytes > 0)
+                startBytes = Math.Min(startBytes, totalBytes);
+
+            if (onDownloaded is not null)
+                path = onDownloaded(version, path);
+
+            downloaded.Add(path);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        return downloaded;
+    }
+
     [RelayCommand]
     private void ToggleFile(ContentRow? row)
     {
         if (row is null)
             return;
 
-        var name = row.Name;
-        _content.SetEnabled(row.File, !row.File.IsEnabled);
-        RefreshContent();
-        SelectedFile = ContentFiles.FirstOrDefault(item => item.Name == name);
+        var index = ContentFiles.IndexOf(row);
+        if (index < 0)
+            return;
+
+        var updated = _content.SetEnabled(row.File, !row.File.IsEnabled);
+        var replacement = new ContentRow(updated)
+        {
+            Identity = row.Identity,
+            Update = row.Update,
+        };
+
+        ContentFiles[index] = replacement;
+        SelectedFile = replacement;
     }
 
     [RelayCommand]
@@ -523,65 +591,40 @@ public partial class MainViewModel : ViewModelBase
         var old = SelectedFile.File;
         var loader = type == ContentType.Mod ? LoaderSlug(instance.Loader) : null;
 
-        IsBusy = true;
-        ProgressPercent = 0;
-        _cts = new CancellationTokenSource();
-
-        try
+        await RunBusyAsync(async ct =>
         {
-            Status = $"updating {old.Name}...";
+            Status = $"Updating {old.Name}...";
 
-            var plan = await _modrinth.ResolveAsync(update, loader, instance.Version, _cts.Token);
+            var plan = await _modrinth.ResolveAsync(update, loader, instance.Version, ct);
             var dir = _paths.InstanceContent(instance.Id, type);
-            var totalBytes = plan.Sum(version => version.PrimaryFile?.Size ?? 0);
-            var startBytes = 0L;
-            var downloaded = new List<string>();
-            var done = 0;
 
-            foreach (var version in plan)
+            List<string> downloaded;
+            try
             {
-                var index = done++;
-                var progress = JobProgress(update.Name, index, plan.Count, startBytes, totalBytes);
-
-                var path = await _modrinth.DownloadAsync(version, dir, progress, _cts.Token);
-                startBytes += version.PrimaryFile?.Size ?? 0;
-                startBytes = totalBytes > 0 ? Math.Min(startBytes, totalBytes) : startBytes;
-
-                if (!old.IsEnabled && version.Id == update.Id)
+                downloaded = await DownloadPlanAsync(plan, dir, update.Name, ct, (version, path) =>
                 {
-                    var disabled = path + ".disabled";
-                    File.Move(path, disabled, overwrite: true);
-                    path = disabled;
-                }
+                    if (!old.IsEnabled && version.Id == update.Id)
+                    {
+                        var disabled = path + ".disabled";
+                        File.Move(path, disabled, overwrite: true);
+                        return disabled;
+                    }
 
-                downloaded.Add(path);
+                    return path;
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                RefreshContent();
+                throw;
             }
 
-            _cts.Token.ThrowIfCancellationRequested();
-
-            if (!downloaded.Contains(old.FilePath, StringComparer.OrdinalIgnoreCase))
+            if (!downloaded.Contains(old.FilePath, StringComparer.OrdinalIgnoreCase) && File.Exists(old.FilePath))
                 File.Delete(old.FilePath);
 
             RefreshContent();
-            Status = $"updated {update.Name}";
-        }
-        catch (OperationCanceledException)
-        {
-            RefreshContent();
-            Status = "Cancelled";
-        }
-        catch (Exception ex)
-        {
-            Status = $"could not update {old.Name}, try again";
-            AppendLog(ex.ToString());
-        }
-        finally
-        {
-            IsBusy = false;
-            ProgressPercent = 0;
-            _cts.Dispose();
-            _cts = null;
-        }
+            Status = $"Updated {update.Name}";
+        }, _ => $"Could not update {old.Name}, try again");
     }
 
     [RelayCommand]
@@ -733,7 +776,10 @@ public partial class MainViewModel : ViewModelBase
 
         try
         {
-            var paths = Directory.EnumerateFiles(runtime, "java.exe", SearchOption.AllDirectories).Where(path => string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "bin", StringComparison.OrdinalIgnoreCase)).OrderBy(path=>path, StringComparer.OrdinalIgnoreCase);
+            var executable = OperatingSystem.IsWindows() ? "java.exe" : "java";
+            var paths = Directory.EnumerateFiles(runtime, executable, SearchOption.AllDirectories)
+                .Where(path => string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "bin", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
 
             foreach (var path in paths)
                 JavaPaths.Add(path);
@@ -923,7 +969,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task Play()
     {
-        if (SelectedInstance is null || IsBusy)
+        if (SelectedInstance is null || IsBusy || IsRunning)
             return;
         
         if (!Regex.IsMatch(Username, "^[A-Za-z0-9_]{3,16}$"))
@@ -932,22 +978,16 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var javaPath = SelectedInstance.JavaPath?.Trim();
+        var rawJavaPath = SelectedInstance.JavaPath?.Trim();
+        var javaPath = GameLauncher.ResolveJava(rawJavaPath);
 
-        if (!string.IsNullOrEmpty(javaPath))
+        if (!string.IsNullOrEmpty(rawJavaPath) && javaPath is null)
         {
-            if (Directory.Exists(javaPath))
-            {
-                javaPath = Path.Combine(javaPath, "bin", "java.exe");
-            }
-
-            if (!File.Exists(javaPath))
-            {
-                Status = "That Java path doesn't exist.";
-                return;
-            }
+            Status = "That Java path doesn't exist.";
+            return;
         }
 
+        var instance = SelectedInstance;
         IsLogsTab = true;
         IsEditOpen = false;
         IsBusy = true;
@@ -956,55 +996,81 @@ public partial class MainViewModel : ViewModelBase
         LogText = string.Empty;
         _cts = new CancellationTokenSource();
 
+        LaunchSession? session = null;
+
         try
         {
-            Status = SelectedInstance.Loader == "Vanilla"
+            Status = instance.Loader == "Vanilla"
                 ? "Checking files..."
-                : $"Preparing {SelectedInstance.Loader}...";
+                : $"Preparing {instance.Loader}...";
             
-            SelectedInstance.LastPlayed = DateTime.UtcNow;
+            instance.LastPlayed = DateTime.UtcNow;
 
-            var gameDir = _paths.InstanceGame(SelectedInstance.Id);
-            var version = await _launcher.PrepareAsync(SelectedInstance, _cts.Token);
+            var gameDir = _paths.InstanceGame(instance.Id);
+            var version = await _launcher.PrepareAsync(instance, _cts.Token);
 
-            AppendLog($"launch: {version} · {SelectedInstance.RamMb} MB" + (string.IsNullOrWhiteSpace(SelectedInstance.JvmArgs) ? "" : $" · JVM {SelectedInstance.JvmArgs}"));
+            AppendLog($"launch: {version} · {instance.RamMb} MB" + (string.IsNullOrWhiteSpace(instance.JvmArgs) ? "" : $" · JVM {instance.JvmArgs}"));
 
-            _session = await _launcher.LaunchAsync(
+            session = await _launcher.LaunchAsync(
                 version,
                 Username.Trim(),
                 gameDir,
-                SelectedInstance.RamMb,
+                instance.RamMb,
                 javaPath,
-                SelectedInstance.JvmArgs,
+                instance.JvmArgs,
                 _cts.Token
             );
 
-            _session.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
+            session.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
 
             if (_cts.IsCancellationRequested)
-                _session.Cancel();
-
-            var exitCode = await _session.WaitForExitAsync();
-
-            Status = _cts.IsCancellationRequested ? "Cancelled" : exitCode == 0 ? "Game exited successfully." : $"Game exited with code {exitCode}";
+            {
+                session.Cancel();
+                session.Dispose();
+                session = null;
+                Status = "Cancelled";
+                return;
+            }
         }
         catch (OperationCanceledException)
         {
+            session?.Dispose();
             Status = "Cancelled";
+            return;
         }
         catch (Exception ex)
         {
+            session?.Dispose();
             Status = "Could not start the game";
             AppendLog(ex.ToString());
+            return;
         }
         finally
         {
             IsBusy = false;
             ProgressPercent = 0;
-            _session?.Dispose();
-            _session = null;
             _cts.Dispose();
             _cts = null;
+        }
+
+        _session = session;
+        _runningInstanceId = instance.Id;
+        IsRunning = true;
+        Status = $"Running {instance.Name}";
+
+        try
+        {
+            var exitCode = await session.WaitForExitAsync();
+            Status = exitCode == 0
+                ? "Game exited successfully."
+                : $"Game exited with code {exitCode}";
+        }
+        finally
+        {
+            IsRunning = false;
+            _runningInstanceId = null;
+            _session?.Dispose();
+            _session = null;
         }
     }
 
@@ -1014,8 +1080,17 @@ public partial class MainViewModel : ViewModelBase
         if (!IsBusy)
             return;
 
-        Status = "cancelling...";
+        Status = "Cancelling...";
         _cts?.Cancel();
+    }
+
+    [RelayCommand]
+    private void StopGame()
+    {
+        if (!IsRunning)
+            return;
+
+        Status = "Stopping game...";
         _session?.Cancel();
     }
 
@@ -1060,52 +1135,36 @@ public partial class MainViewModel : ViewModelBase
             return;
 
         var source = SelectedInstance;
-        IsBusy = true;
-        ProgressPercent = 0;
-        _cts = new CancellationTokenSource();
-
-        try
+        await RunBusyAsync(async ct =>
         {
-            Status = $"cloning {source.Name}...";
+            Status = $"Cloning {source.Name}...";
 
             var progress = new Progress<FileProgress>(file =>
             {
                 ProgressPercent = file.Percent;
-
-                Status = $"cloning {source.Name} · {file.BytesDone / 1_000_000.0:0.0} / {file.BytesTotal / 1_000_000.0:0.0} MB";
+                Status = $"Cloning {source.Name} · {file.BytesDone / 1_000_000.0:0.0} / {file.BytesTotal / 1_000_000.0:0.0} MB";
             });
 
-            var cts = _cts;
-            var copy = await Task.Run(() => _store.Clone(source, includeFiles: true, progress, cts.Token), cts.Token);
+            var copy = await Task.Run(() => _store.Clone(source, includeFiles: true, progress, ct), ct);
 
             Instances.Add(copy);
             RefreshRail();
             SelectedInstance = copy;
-            Status = $"cloned {source.Name} with its files";
-            
-        }
-        catch (OperationCanceledException)
-        {
-            Status = "cancelled";
-        }
-        catch (Exception ex)
-        {
-            Status = "could not clone that instance, try again";
-            AppendLog(ex.ToString());
-        }
-        finally
-        {
-            IsBusy = false;
-            ProgressPercent = 0;
-            _cts.Dispose();
-            _cts = null;
-        }
+            Status = $"Cloned {source.Name} with its files";
+        }, _ => "Could not clone that instance, try again");
     }
 
     [RelayCommand]
     private void Delete()
     {
         if (SelectedInstance is null) return;
+
+        if (IsRunning && _runningInstanceId == SelectedInstance.Id)
+        {
+            Status = "Stop the running game before deleting this instance.";
+            ConfirmDelete = false;
+            return;
+        }
 
         if (!ConfirmDelete)
         {
@@ -1180,6 +1239,7 @@ public partial class MainViewModel : ViewModelBase
         var dest = Path.Combine(dir, "icon" + Path.GetExtension(sourcePath).ToLowerInvariant());
         File.Copy(sourcePath, dest, overwrite: true);
 
+        SelectedInstance.IconPath = null;
         SelectedInstance.IconPath = dest;
     }
 
@@ -1218,38 +1278,19 @@ public partial class MainViewModel : ViewModelBase
         if (path is null || IsBusy)
             return;
 
-        IsBusy = true;
-        ProgressPercent = 0;
-        Status = "reading pack...";
+        Status = "Reading pack...";
         _log.Clear();
         LogText = string.Empty;
-        _cts = new CancellationTokenSource();
         IsLogsTab = true;
 
-        try
+        await RunBusyAsync(async ct =>
         {
-            var instance = await _packs.ImportAsync(path, _cts.Token);
+            var instance = await _packs.ImportAsync(path, ct);
             Instances.Add(instance);
             RefreshRail();
             SelectedInstance = instance;
             Status = $"Imported {instance.Name}";
-        }    
-        catch (OperationCanceledException)
-        {
-            Status = "Cancelled";
-        }
-        catch (Exception ex)
-        {
-            Status = "Could not import that pack";
-            AppendLog(ex.ToString());
-        }
-        finally
-        {
-            IsBusy = false;
-            ProgressPercent = 0;
-            _cts.Dispose();
-            _cts = null;
-        }
+        }, _ => "Could not import that pack");
     }
 
     private void RefreshContent()
@@ -1431,5 +1472,16 @@ public partial class MainViewModel : ViewModelBase
         {
             _identityStore.Save(_identities);
         }
+    }
+
+    public void Dispose()
+    {
+        _updatesCts?.Cancel();
+        _updatesCts?.Dispose();
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _session?.Dispose();
+        _modrinth.Dispose();
+        _logFile?.Dispose();
     }
 }

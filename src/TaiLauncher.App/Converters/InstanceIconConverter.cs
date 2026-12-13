@@ -20,6 +20,9 @@ public sealed class InstanceIconConverter : IValueConverter
 
         var key = $"{path}|{File.GetLastWriteTimeUtc(path).Ticks}";
 
+        if (Cache.Count >= 64)
+            Cache.Clear();
+
         return Cache.GetOrAdd(key, _ =>
         {
             using var stream = File.OpenRead(path);

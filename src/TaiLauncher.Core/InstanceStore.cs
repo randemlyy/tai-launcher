@@ -59,8 +59,16 @@ public sealed class InstanceStore
             RamMb = source.RamMb,
             JavaPath = source.JavaPath,
             JvmArgs = source.JvmArgs,
-            IconPath = source.IconPath,
         };
+
+        if (!string.IsNullOrWhiteSpace(source.IconPath) && File.Exists(source.IconPath))
+        {
+            var destDir = _paths.InstanceDir(copy.Id);
+            Directory.CreateDirectory(destDir);
+            var iconDest = Path.Combine(destDir, "icon" + Path.GetExtension(source.IconPath).ToLowerInvariant());
+            File.Copy(source.IconPath, iconDest, overwrite: true);
+            copy.IconPath = iconDest;
+        }
 
         Save(copy);
 

@@ -65,7 +65,7 @@ public sealed class GameLauncher
 		path = path.Trim();
 
 		if (Directory.Exists(path))
-			path = Path.Combine(path, "bin", "java.exe");
+			path = Path.Combine(path, "bin", OperatingSystem.IsWindows() ? "java.exe" : "java");
 		
 		return File.Exists(path) ? path : null;
 	}
@@ -145,7 +145,7 @@ public sealed class GameLauncher
 				return await InstallNeoForge(instance, cancellationToken);
 			
 			case "NeoForge":
-				throw new InvalidOperationException("neoforge needs 1.20.2 bruv. Use forge or update minecraft");
+				throw new InvalidOperationException("NeoForge requires Minecraft 1.20.2 or newer. Use Forge or choose a newer version.");
 
             default:
                 return instance.Version;
@@ -160,7 +160,7 @@ public sealed class GameLauncher
 		var build = builds.FirstOrDefault(b => b.IsRecommendedVersion)
 			?? builds.FirstOrDefault(b => b.IsLatestVersion)
 			?? builds.FirstOrDefault()
-			?? throw new InvalidOperationException($"no forge build for minecraft {instance.Version}, bruv. try fabric or another version");
+			?? throw new InvalidOperationException($"No Forge build found for Minecraft {instance.Version}.");
 
 		var installer = new ForgeInstallerVersionMapper().CreateInstaller(build);
 
@@ -172,13 +172,13 @@ public sealed class GameLauncher
 		if (options.JavaPath is null)
 		{
 			var version = await _launcher.GetVersionAsync(instance.Version, ct);
-			options.JavaPath = _launcher.GetJavaPath(version) ?? _launcher.GetDefaultJavaPath() ?? throw new InvalidOperationException("forge needs java, bradar. set a java path for this instance");
+			options.JavaPath = _launcher.GetJavaPath(version) ?? _launcher.GetDefaultJavaPath() ?? throw new InvalidOperationException("Forge requires a Java runtime. Set a Java path in instance settings.");
 		}
 
 		await installer.Install(_launcher.MinecraftPath, _launcher.GameInstaller, options);
 		await _launcher.GetAllVersionsAsync(ct);
 
-		LogReceived?.Invoke($"forge {installer.VersionName}");
+		LogReceived?.Invoke($"Forge ready: {installer.VersionName}");
 		return installer.VersionName;
 
 	}
@@ -192,7 +192,7 @@ public sealed class GameLauncher
 
 		var version = await new NeoForgeInstaller(_launcher).Install(instance.Version, options);
 
-		LogReceived?.Invoke($"yoo neoforge ready (no one uses ts) {version}");
+		LogReceived?.Invoke($"NeoForge ready: {version}");
 		return version;
 	}
 
@@ -230,30 +230,38 @@ public sealed class GameLauncher
 		
 
 		var process = await _launcher.InstallAndBuildProcessAsync(version, option, cancellationToken);
-		LogReceived?.Invoke($"Java: {option.JavaPath ?? "not found"}");
+		LogReceived?.Invoke($"Java: {option.JavaPath ?? "bundled/default"}");
 
-        process.StartInfo.UseShellExecute = false;
-        process.StartInfo.RedirectStandardOutput = true;
-        process.StartInfo.RedirectStandardError = true;
-        process.EnableRaisingEvents = true;
-
-        var session = new LaunchSession(process, version);
-
-        process.OutputDataReceived += (_, e) =>
+        try
         {
-            if (e.Data is not null) session.Write(e.Data);
-        };
+            process.StartInfo.UseShellExecute = false;
+            process.StartInfo.RedirectStandardOutput = true;
+            process.StartInfo.RedirectStandardError = true;
+            process.EnableRaisingEvents = true;
 
-        process.ErrorDataReceived += (_, e) =>
+            var session = new LaunchSession(process, version);
+
+            process.OutputDataReceived += (_, e) =>
+            {
+                if (e.Data is not null) session.Write(e.Data);
+            };
+
+            process.ErrorDataReceived += (_, e) =>
+            {
+                if (e.Data is not null) session.Write(e.Data);
+            };
+
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+
+            LogReceived?.Invoke($"Started Minecraft {version} as {username}");
+            return session;
+        }
+        catch
         {
-            if (e.Data is not null) session.Write(e.Data);
-        };
-
-        process.Start();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
-        LogReceived?.Invoke($"Started Minecraft {version} as {username}");
-        return session;
+            process.Dispose();
+            throw;
+        }
     }
 }

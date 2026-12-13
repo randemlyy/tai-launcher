@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -20,6 +21,8 @@ public partial class MainWindow : Window
         DragDrop.SetAllowDrop(ContentPanel, true);
         DragDrop.AddDragOverHandler(ContentPanel, Content_DragOver);
         DragDrop.AddDropHandler(ContentPanel, Content_Drop);
+
+        Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
     }
 
@@ -135,11 +138,17 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel viewModel)
             return;
-        
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
 
-        if (clipboard is not null)
-            await clipboard.SetTextAsync(viewModel.LogText);
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+                await clipboard.SetTextAsync(viewModel.LogText);
+        }
+        catch
+        {
+            // Ignore transient OS clipboard lock failures
+        }
     }
 
     private async void ChangeIcon_Click(object? sender, RoutedEventArgs e)

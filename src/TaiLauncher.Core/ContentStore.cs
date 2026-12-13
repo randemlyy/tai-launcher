@@ -26,13 +26,14 @@ public sealed class ContentStore
             .ToList();
     }
 
-    public void SetEnabled(ContentFile file, bool enabled)
+    public ContentFile SetEnabled(ContentFile file, bool enabled)
     {
         if (file.IsEnabled == enabled)
-            return;
+            return file;
 
         var path = enabled ? file.FilePath[..^Disabled.Length] : file.FilePath + Disabled;
         File.Move(file.FilePath, path, overwrite: true);
+        return file with { FilePath = path, IsEnabled = enabled };
     }
 
     public void Delete(ContentFile file) => File.Delete(file.FilePath);
