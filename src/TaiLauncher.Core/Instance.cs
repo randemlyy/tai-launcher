@@ -26,4 +26,7 @@ public partial class Instance : ObservableObject
 
     [ObservableProperty]
     public partial string? IconPath { get; set; }
+
+    [ObservableProperty]
+    public partial DateTime? LastPlayed { get; set; }
 }

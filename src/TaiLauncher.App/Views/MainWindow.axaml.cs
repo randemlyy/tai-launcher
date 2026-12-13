@@ -20,6 +20,7 @@ public partial class MainWindow : Window
         DragDrop.SetAllowDrop(ContentPanel, true);
         DragDrop.AddDragOverHandler(ContentPanel, Content_DragOver);
         DragDrop.AddDropHandler(ContentPanel, Content_Drop);
+        AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
     }
 
     private async void AddFiles_Click(object? sender, RoutedEventArgs e)
@@ -57,6 +58,28 @@ public partial class MainWindow : Window
             viewModel.SearchCommand.Execute(null);
 
         e.Handled = true;
+    }
+
+    private void Window_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            InstanceSearchBox.Focus();
+            InstanceSearchBox.SelectAll();
+            e.Handled = true;
+        }
+    }
+
+    private void InstanceSearchBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+            return;
+        
+        if (DataContext is MainViewModel viewModel && !string.IsNullOrEmpty(viewModel.InstanceSearch))
+        {
+            viewModel.InstanceSearch = "";
+            e.Handled = true;
+        }
     }
 
     private void RamInput_LostFocus(object? sender, RoutedEventArgs e)

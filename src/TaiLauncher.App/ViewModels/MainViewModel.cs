@@ -45,6 +45,18 @@ public partial class MainViewModel : ViewModelBase
 
     private static readonly bool UpdatesEnabled = false;
 
+    public ObservableCollection<Instance> RailInstances { get; } = new();
+
+    public string[] InstanceSortOptions { get; } = ["Name", "Last played"];
+
+    [ObservableProperty]
+    public partial string InstanceSearch { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string InstanceSort { get; set; } = "Name";
+
+    private bool _refreshingRail;
+
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
     public ObservableCollection<ModrinthSearchHit> SearchResults { get; } = new();
@@ -117,7 +129,18 @@ public partial class MainViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasInstance))]
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
     [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(SelectedRailItem))]
     public partial Instance? SelectedInstance { get; set; }
+
+    public Instance? SelectedRailItem
+    {
+        get => SelectedInstance;
+        set
+        {
+            if (!_refreshingRail && value is not null)
+                SelectedInstance = value;
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedFile))]
@@ -638,7 +661,8 @@ public partial class MainViewModel : ViewModelBase
             Instances.Add(instance);
         }
 
-        SelectedInstance = Instances.FirstOrDefault();
+        RefreshRail();
+        SelectedInstance = RailInstances.FirstOrDefault() ?? Instances.FirstOrDefault();
 
         _launcher.LogReceived += line =>
             Dispatcher.UIThread.Post(() => AppendLog(line));
@@ -835,6 +859,36 @@ public partial class MainViewModel : ViewModelBase
             _ = Search();
     }
 
+    partial void OnInstanceSearchChanged(string value) => RefreshRail();
+
+    partial void OnInstanceSortChanged(string value) => RefreshRail();
+
+    private void RefreshRail()
+    {
+        _refreshingRail = true;
+
+        try
+        {
+            var query = InstanceSearch.Trim();
+
+            IEnumerable<Instance> items = string.IsNullOrEmpty(query) ? Instances : Instances.Where(i => i.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+
+            items = InstanceSort == "Last played" ? items.OrderByDescending(i => i.LastPlayed.HasValue).ThenByDescending(i => i.LastPlayed).ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase) : items.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase);
+
+            RailInstances.Clear();
+
+            foreach (var item in items)
+                RailInstances.Add(item);
+        }
+        finally
+        {
+            _refreshingRail = false;
+        }
+
+        OnPropertyChanged(nameof(SelectedRailItem));
+    }
+
+
 
     private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
     {
@@ -843,6 +897,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (e.PropertyName is nameof(Instance.Version) or nameof(Instance.Loader))
             OnPropertyChanged(nameof(SearchPlaceholder));
+
+        if (e.PropertyName is nameof(Instance.Name) or nameof(Instance.LastPlayed))
+            RefreshRail();
     }
 
     private StreamWriter? OpenLogFile()
@@ -904,6 +961,8 @@ public partial class MainViewModel : ViewModelBase
             Status = SelectedInstance.Loader == "Vanilla"
                 ? "Checking files..."
                 : $"Preparing {SelectedInstance.Loader}...";
+            
+            SelectedInstance.LastPlayed = DateTime.UtcNow;
 
             var gameDir = _paths.InstanceGame(SelectedInstance.Id);
             var version = await _launcher.PrepareAsync(SelectedInstance, _cts.Token);
@@ -974,6 +1033,7 @@ public partial class MainViewModel : ViewModelBase
 
         _store.Save(instance);
         Instances.Add(instance);
+        RefreshRail();
         SelectedInstance = instance;
         IsLogsTab = false;
         IsEditOpen = true;
@@ -985,20 +1045,61 @@ public partial class MainViewModel : ViewModelBase
         if (SelectedInstance is null) return;
 
         var source = SelectedInstance;
-        var copy = new Instance
-        {
-            Loader = source.Loader,
-            Name = source.Name + " copy",
-            Version = source.Version,
-            RamMb = source.RamMb,
-            JavaPath = source.JavaPath,
-            JvmArgs = source.JvmArgs
-        };
+        var copy = _store.Clone(source, includeFiles: false);
 
-        _store.Save(copy);
         Instances.Add(copy);
+        RefreshRail();
         SelectedInstance = copy;
         Status = $"duplicated {source.Name}";
+    }
+
+    [RelayCommand]
+    private async Task CloneWithFiles()
+    {
+        if (SelectedInstance is null || IsBusy)
+            return;
+
+        var source = SelectedInstance;
+        IsBusy = true;
+        ProgressPercent = 0;
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            Status = $"cloning {source.Name}...";
+
+            var progress = new Progress<FileProgress>(file =>
+            {
+                ProgressPercent = file.Percent;
+
+                Status = $"cloning {source.Name} · {file.BytesDone / 1_000_000.0:0.0} / {file.BytesTotal / 1_000_000.0:0.0} MB";
+            });
+
+            var cts = _cts;
+            var copy = await Task.Run(() => _store.Clone(source, includeFiles: true, progress, cts.Token), cts.Token);
+
+            Instances.Add(copy);
+            RefreshRail();
+            SelectedInstance = copy;
+            Status = $"cloned {source.Name} with its files";
+            
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "cancelled";
+        }
+        catch (Exception ex)
+        {
+            Status = "could not clone that instance, try again";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressPercent = 0;
+            _cts.Dispose();
+            _cts = null;
+        }
     }
 
     [RelayCommand]
@@ -1024,7 +1125,8 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
         Instances.Remove(instance);
-        SelectedInstance = Instances.FirstOrDefault();
+        RefreshRail();
+        SelectedInstance = RailInstances.FirstOrDefault() ?? Instances.FirstOrDefault();
         ConfirmDelete = false;
     }
 
@@ -1128,6 +1230,7 @@ public partial class MainViewModel : ViewModelBase
         {
             var instance = await _packs.ImportAsync(path, _cts.Token);
             Instances.Add(instance);
+            RefreshRail();
             SelectedInstance = instance;
             Status = $"Imported {instance.Name}";
         }    

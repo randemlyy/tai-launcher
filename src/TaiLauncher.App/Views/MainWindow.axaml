@@ -146,6 +146,23 @@
                                 FontSize="11" />
                     </StackPanel>
                 </Grid>
+                
+                <Grid DockPanel.Dock="Top" Margin="8,0,8,8" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBox x:Name="InstanceSearchBox"
+                             Text="{Binding InstanceSearch, Mode=TwoWay}"
+                             PlaceholderText="Search..."
+                             FontSize="11"
+                             MinHeight="26"
+                             Padding="6,4"
+                             CornerRadius="4"
+                             KeyDown="InstanceSearchBox_KeyDown" />
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding InstanceSortOptions}"
+                              SelectedItem="{Binding InstanceSort}"
+                              FontSize="11"
+                              MinHeight="26"
+                              Padding="6,3" />
+                </Grid>
 
                 <Border DockPanel.Dock="Bottom"
                         BorderBrush="#24262c"
@@ -165,8 +182,8 @@
                 </Border>
 
                 <ListBox Classes="rail"
-                         ItemsSource="{Binding Instances}"
-                         SelectedItem="{Binding SelectedInstance}"
+                         ItemsSource="{Binding RailInstances}"
+                         SelectedItem="{Binding SelectedRailItem}"
                          Background="Transparent"
                          BorderThickness="0"
                          Margin="8,0"
@@ -233,6 +250,7 @@
                                 <MenuFlyout>
                                     <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
                                     <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" />
+                                    <MenuItem Header="Duplicate with files" Command="{Binding CloneWithFilesCommand}" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>

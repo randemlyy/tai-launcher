@@ -49,6 +49,52 @@ public sealed class InstanceStore
         JsonFile.Write(Path.Combine(_paths.InstanceDir(instance.Id), "instance.json"), instance);
     }
 
+    public Instance Clone(Instance source, bool includeFiles, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var copy = new Instance
+        {
+            Name = source.Name + " copy",
+            Version = source.Version,
+            Loader = source.Loader,
+            RamMb = source.RamMb,
+            JavaPath = source.JavaPath,
+            JvmArgs = source.JvmArgs,
+            IconPath = source.IconPath,
+        };
+
+        Save(copy);
+
+        var from = _paths.InstanceGame(source.Id);
+        if (!includeFiles || !Directory.Exists(from))
+            return copy;
+
+        try
+        {
+            var files = Directory.GetFiles(from, "*", System.IO.SearchOption.AllDirectories);
+            var total = files.Sum(file => new FileInfo(file).Length);
+            var done = 0L;
+
+            foreach (var file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var target = Path.Combine(_paths.InstanceGame(copy.Id), Path.GetRelativePath(from, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target, overwrite: true);
+
+                done += new FileInfo(file).Length;
+                progress?.Report(new FileProgress(done, total));
+            }
+        }
+        catch
+        {
+            Directory.Delete(_paths.InstanceDir(copy.Id), recursive: true);
+            throw;
+        }
+
+        return copy;
+    }
+
     public void Delete(Instance instance)
     {
         var dir = _paths.InstanceDir(instance.Id);
