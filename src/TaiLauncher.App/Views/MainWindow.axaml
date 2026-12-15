@@ -431,7 +431,8 @@
                                     BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1"
                                     CornerRadius="7"
-                                    Padding="3">
+                                    Padding="3"
+                                    IsVisible="{Binding IsBrowseSupported}">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Content="Installed"
                                             Classes="seg"
@@ -464,6 +465,10 @@
                                             Classes="seg"
                                             Classes.active="{Binding IsShaderTab}"
                                             Command="{Binding ShowShadersCommand}" />
+                                    <Button Content="Worlds"
+                                            Classes="seg"
+                                            Classes.active="{Binding IsWorldsTab}"
+                                            Command="{Binding ShowWorldsCommand}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -488,7 +493,7 @@
                       Grid.Row="2"
                       RowDefinitions="Auto,*,Auto"
                       Margin="20,0,20,14"
-                      IsVisible="{Binding IsContentTab}">
+                      IsVisible="{Binding IsContentListTab}">
 
                     <!-- Browse Filter Bar -->
                     <Grid Grid.Row="0"
@@ -744,6 +749,83 @@
                                     Classes="accent"
                                     Command="{Binding InstallSelectedCommand}"
                                     IsEnabled="{Binding CanInstall}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Worlds Panel -->
+                <Grid Grid.Row="2"
+                      RowDefinitions="*,Auto"
+                      Margin="20,0,20,14"
+                      IsVisible="{Binding IsWorldsPanelVisible}">
+
+                    <Grid Grid.Row="0">
+                        <TextBlock Text="No worlds yet. Launch this instance and create a world in Minecraft."
+                                   FontSize="12"
+                                   Foreground="{StaticResource TextMuted}"
+                                   MaxWidth="380"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasWorlds}" />
+
+                        <ListBox Classes="content"
+                                 ItemsSource="{Binding Worlds}"
+                                 SelectedItem="{Binding SelectedWorld, Mode=TwoWay}"
+                                 IsVisible="{Binding HasWorlds}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Margin="0,8,0,0"
+                                 Padding="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="core:WorldInfo">
+                                    <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                                        <Border Width="36" Height="36"
+                                                CornerRadius="6"
+                                                Background="{StaticResource BgCard}"
+                                                BorderBrush="{StaticResource BorderSubtle}"
+                                                BorderThickness="1"
+                                                ClipToBounds="True">
+                                            <Panel>
+                                                <TextBlock Text="{Binding Initial}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextMuted}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                                <Image Source="{Binding IconPath, Converter={StaticResource InstanceIcon}}"
+                                                       Stretch="UniformToFill" />
+                                            </Panel>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       ToolTip.Tip="{Binding FolderName}"
+                                                       FontSize="13"
+                                                       FontWeight="Medium"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding DetailText}"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <Border Grid.Row="1"
+                            BorderBrush="{StaticResource BorderSubtle}"
+                            BorderThickness="0,1,0,0"
+                            Padding="0,10,0,0"
+                            Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Button Content="Open saves folder"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding OpenWorldsFolderCommand}"
+                                    IsEnabled="{Binding HasInstance}" />
                         </Grid>
                     </Border>
                 </Grid>

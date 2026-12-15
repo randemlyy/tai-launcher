@@ -26,4 +26,6 @@ public sealed class LauncherPaths
         Path.Combine(InstanceGame(id), type.Folder());
 
     public string InstanceMods(string id) => InstanceContent(id, ContentType.Mod);
+
+    public string InstanceSaves(string id) => Path.Combine(InstanceGame(id), "saves");
 }

@@ -28,6 +28,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly ModrinthClient _modrinth;
     private readonly StreamWriter? _logFile;
     private readonly ModpackImporter _packs;
+    private readonly WorldStore _worlds;
     private Instance? _attached;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _updatesCts;
@@ -122,6 +123,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContentTab))]
+    [NotifyPropertyChangedFor(nameof(IsContentListTab))]
+    [NotifyPropertyChangedFor(nameof(IsWorldsPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
     [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
     [NotifyPropertyChangedFor(nameof(IsModTab))]
@@ -130,6 +133,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public partial bool IsLogsTab { get; set; }
 
     public bool IsContentTab => !IsLogsTab;
+    public bool IsContentListTab => IsContentTab && !IsWorldsTab;
+    public bool IsWorldsPanelVisible => IsContentTab && IsWorldsTab;
+    public bool IsBrowseSupported => !IsWorldsTab;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasInstance))]
@@ -137,6 +143,25 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
     [NotifyPropertyChangedFor(nameof(SelectedRailItem))]
     public partial Instance? SelectedInstance { get; set; }
+
+    public ObservableCollection<WorldInfo> Worlds { get; } = new();
+
+    [ObservableProperty]
+    public partial WorldInfo? SelectedWorld { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasWorlds { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContentListTab))]
+    [NotifyPropertyChangedFor(nameof(IsWorldsPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseSupported))]
+    [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
+    [NotifyPropertyChangedFor(nameof(IsModTab))]
+    [NotifyPropertyChangedFor(nameof(IsPackTab))]
+    [NotifyPropertyChangedFor(nameof(IsShaderTab))]
+    public partial bool IsWorldsTab { get; set; } 
 
     public Instance? SelectedRailItem
     {
@@ -176,9 +201,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public bool IsModSelected => SelectedType == ContentType.Mod;
     public bool IsPackSelected => SelectedType == ContentType.ResourcePack;
     public bool IsShaderSelected => SelectedType == ContentType.Shader;
-    public bool IsModTab => IsContentTab && IsModSelected;
-    public bool IsPackTab => IsContentTab && IsPackSelected;
-    public bool IsShaderTab => IsContentTab && IsShaderSelected;
+    public bool IsModTab => IsContentTab && !IsWorldsTab && IsModSelected;
+    public bool IsPackTab => IsContentTab && !IsWorldsTab && IsPackSelected;
+    public bool IsShaderTab => IsContentTab && !IsWorldsTab && IsShaderSelected;
     public string EmptyText => SelectedType.EmptyText();
 
     [ObservableProperty]
@@ -193,8 +218,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public partial bool IsBrowse { get; set; }
 
     public bool IsInstalledMode => !IsBrowse;
-    public bool IsInstalledTab => IsContentTab && IsInstalledMode;
-    public bool IsBrowseTab => IsContentTab && IsBrowse;
+    public bool IsInstalledTab => IsContentTab && !IsWorldsTab && IsInstalledMode;
+    public bool IsBrowseTab => IsContentTab && !IsWorldsTab && IsBrowse;
     public bool HasInstance => SelectedInstance is not null;
     public bool CanLaunch => HasInstance && !IsBusy && !IsRunning;
     public string SearchPlaceholder => SelectedInstance is null
@@ -260,10 +285,50 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void ShowType(ContentType type)
     {
         IsLogsTab = false;
+        IsWorldsTab = false;
         SelectedType = type;
 
         if (!IsBrowse)
             Status = ContentFiles.Count == 0 ? "nothing installed yet" : $"{ContentFiles.Count} installed";
+    }
+
+    [RelayCommand]
+    private void ShowWorlds()
+    {
+        IsLogsTab = false;
+        IsWorldsTab = true;
+        RefreshWorlds();
+        Status = Worlds.Count == 0 ? "No worlds yet" : $"{Worlds.Count} {(Worlds.Count == 1 ? "world" : "worlds")}";
+    }
+
+    [RelayCommand]
+    private void OpenWorldsFolder()
+    {
+        if (SelectedInstance is null)
+            return;
+        
+        var dir = _paths.InstanceSaves(SelectedInstance.Id);
+        Directory.CreateDirectory(dir);
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = dir,
+            UseShellExecute = true,
+        });
+    }
+
+    private void RefreshWorlds()
+    {
+        Worlds.Clear();
+        SelectedWorld = null;
+
+        if (SelectedInstance is not null)
+        {
+            foreach (var world in _worlds.List(SelectedInstance.Id))
+                Worlds.Add(world);
+        }
+
+        HasWorlds = Worlds.Count > 0;
     }
 
     [RelayCommand]
@@ -687,6 +752,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _identityStore = new ModrinthCacheStore(paths);
         _identities = _identityStore.Load();
         _modrinth = new ModrinthClient();
+        _worlds = new WorldStore(paths);
         SelectedSort = SortOptions[0];
         _launcher = new GameLauncher(paths);
         ScanJavaRuntimes();
@@ -826,8 +892,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (value is null)
             IsBrowse = false;
 
-        if (IsBrowse)
+        if (IsWorldsTab)
+            RefreshWorlds();
+        else if (IsBrowse)
             _ = Search();
+
         else
             RefreshContent();
     }
@@ -1071,6 +1140,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _runningInstanceId = null;
             _session?.Dispose();
             _session = null;
+
+            if (SelectedInstance?.Id == instance.Id)
+                RefreshWorlds();
         }
     }
 
