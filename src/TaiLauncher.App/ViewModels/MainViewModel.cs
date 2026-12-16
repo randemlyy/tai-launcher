@@ -147,10 +147,19 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public ObservableCollection<WorldInfo> Worlds { get; } = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedWorld))]
+    [NotifyPropertyChangedFor(nameof(CanActOnWorld))]
     public partial WorldInfo? SelectedWorld { get; set; }
+
+    public bool HasSelectedWorld => SelectedWorld is not null;
+    public bool CanActOnWorld => HasSelectedWorld && !IsBusy;
 
     [ObservableProperty]
     public partial bool HasWorlds { get; set; }
+
+    [ObservableProperty]
+    public partial bool ConfirmWorldDelete { get; set; }
+
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContentListTab))]
@@ -181,6 +190,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanInstall))]
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
     [NotifyPropertyChangedFor(nameof(CanLoadMore))]
+    [NotifyPropertyChangedFor(nameof(CanActOnWorld))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -321,6 +331,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         Worlds.Clear();
         SelectedWorld = null;
+        ConfirmWorldDelete = false;
 
         if (SelectedInstance is not null)
         {
@@ -329,6 +340,124 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         HasWorlds = Worlds.Count > 0;
+    }
+
+    public string? GetBackupsFolder()
+    {
+        if (SelectedInstance is null)
+            return null;
+        
+        var dir = _paths.InstanceBackups(SelectedInstance.Id);
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    [RelayCommand]
+    private void OpenBackupsFolder()
+    {
+        if (GetBackupsFolder() is not { } dir)
+            return;
+        
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = dir,
+            UseShellExecute = true,
+        });
+        
+    }
+
+
+    [RelayCommand]
+    private async Task BackupWorld()
+    {
+        if (SelectedInstance is not { } instance || SelectedWorld is not { } world || IsBusy)
+            return;
+        
+        await RunBusyAsync(async ct =>
+        {
+            Status = $"backing up {world.Name}...";
+
+            var progress = new Progress<FileProgress>(file =>
+            {
+                ProgressPercent = file.Percent;
+                Status = file.BytesTotal > 0
+                    ? $"backing up {world.Name} · {file.BytesDone / 1_000_000.0:0.0} / {file.BytesTotal / 1_000_000.0:0.0} MB"
+                    : $"backing up {world.Name}...";
+            });
+
+            var zip = await Task.Run(() => _worlds.Backup(instance.Id, world, progress, ct), ct);
+            Status = $"backed up {world.Name} ({Path.GetFileName(zip)})";
+        }, _ => $"could not back up {world.Name}, try again");
+    }
+
+    [RelayCommand]
+    private async Task BackupAllWorlds()
+    {
+        if (SelectedInstance is not { } instance || !HasWorlds || IsBusy)
+            return;
+        
+        var list = Worlds.ToList();
+
+        await RunBusyAsync(async ct =>
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                var world = list[i];
+                var index = i;
+
+                var progress = new Progress<FileProgress>(file =>
+                {
+                    ProgressPercent = Math.Clamp((index + file.Percent / 100.0) * 100.0 / list.Count, 0, 100);
+                    Status = $"backing up {world.Name} ({index +1 }/{list.Count})...";
+                });
+
+                await Task.Run(() => _worlds.Backup(instance.Id, world, progress, ct), ct);
+            }
+
+            Status = $"backed up {list.Count} {(list.Count == 1 ? "world" : "worlds")}";
+        }, _ => "could not back up all worlds, try again");
+    }
+
+    public async Task RestoreWorld(string? zipPath)
+    {
+        if (SelectedInstance is not { } instance || string.IsNullOrWhiteSpace(zipPath))
+            return;
+        
+        await RunBusyAsync(async ct =>
+        {
+            Status = "restoring world...";
+            var folder = await Task.Run(() => _worlds.Restore(instance.Id, zipPath), ct);
+            RefreshWorlds();
+            Status = $"restored {folder}";
+        }, ex => ex is InvalidDataException ? ex.Message : "could not restore that backup");
+    }
+
+    [RelayCommand]
+    private void DeleteSelectedWorld()
+    {
+        if (SelectedWorld is null)
+            return;
+        
+        if (!ConfirmWorldDelete)
+        {
+            ConfirmWorldDelete = true;
+            return;
+        }
+
+        var world = SelectedWorld;
+
+        try
+        {
+            _worlds.Delete(world);
+        }
+        catch (Exception ex)
+        {
+            Status = "could not delete world: " + ex.Message;
+            return;
+        }
+
+        RefreshWorlds();
+        Status = $"deleted {world.Name}";
     }
 
     [RelayCommand]
@@ -902,6 +1031,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     }
     
     partial void OnSelectedFileChanged(ContentRow? value) => ConfirmFileDelete = false;
+    partial void OnSelectedWorldChanged(WorldInfo? value) => ConfirmWorldDelete = false;
 
     partial void OnSelectedTypeChanged(ContentType value)
     {

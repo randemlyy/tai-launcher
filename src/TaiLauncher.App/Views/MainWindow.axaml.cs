@@ -178,4 +178,32 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel viewModel)
             viewModel.SetIcon(files[0].TryGetLocalPath());
     }
+
+    private async void RestoreWorld_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel)
+            return;
+        
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel is null)
+            return;
+        
+        var startFolder = viewModel.GetBackupsFolder() is { } dir
+            ? await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(dir))
+            : null;
+        
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "restore world backup",
+            AllowMultiple = false,
+            SuggestedStartLocation = startFolder,
+            FileTypeFilter = [new FilePickerFileType("World backups") { Patterns = ["*.zip"] }]
+        });
+
+
+        if (files.Count == 0)
+            return;
+
+        await viewModel.RestoreWorld(files[0].TryGetLocalPath());
+    }
 }

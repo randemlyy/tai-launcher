@@ -822,10 +822,34 @@
                             Padding="0,10,0,0"
                             Margin="0,8,0,0">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Button Content="Open saves folder"
-                                    HorizontalAlignment="Left"
-                                    Command="{Binding OpenWorldsFolderCommand}"
-                                    IsEnabled="{Binding HasInstance}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Content="Backup all"
+                                        Command="{Binding BackupAllWorldsCommand}"
+                                        IsEnabled="{Binding HasWorlds}" />
+                                <Button Content="Restore..."
+                                        Click="RestoreWorld_Click"
+                                        IsEnabled="{Binding !IsBusy}" />
+                                <Button Content="Saves"
+                                        Command="{Binding OpenWorldsFolderCommand}"
+                                        IsEnabled="{Binding HasInstance}" />
+                                <Button Content="Backups"
+                                        Command="{Binding OpenBackupsFolderCommand}"
+                                        IsEnabled="{Binding HasInstance}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <Button Content="Backup"
+                                        Classes="accent"
+                                        Command="{Binding BackupWorldCommand}"
+                                        IsEnabled="{Binding CanActOnWorld}" />
+                                <Button Content="Delete"
+                                        Command="{Binding DeleteSelectedWorldCommand}"
+                                        IsEnabled="{Binding CanActOnWorld}"
+                                        IsVisible="{Binding !ConfirmWorldDelete}" />
+                                <Button Content="Confirm delete"
+                                        Classes="danger"
+                                        Command="{Binding DeleteSelectedWorldCommand}"
+                                        IsVisible="{Binding ConfirmWorldDelete}" />
+                            </StackPanel>
                         </Grid>
                     </Border>
                 </Grid>

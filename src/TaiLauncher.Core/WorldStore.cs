@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.VisualBasic.FileIO;
 
 namespace TaiLauncher.Core;
 
@@ -41,12 +43,119 @@ public sealed class WorldStore
         return worlds.OrderByDescending(w => w.LastPlayed.HasValue).ThenByDescending(w => w.LastPlayed).ThenBy(w => w.Name, StringComparer.CurrentCultureIgnoreCase).ToList();    
     }
 
+    public string Backup(string instanceId, WorldInfo world, IProgress<FileProgress>? progress = null, CancellationToken ct = default)
+    {
+        var backupsDir = _paths.InstanceBackups(instanceId);
+        Directory.CreateDirectory(backupsDir);
+
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        var zipPath = Path.Combine(backupsDir, $"{world.FolderName}-{stamp}.zip");
+        var tempPath = zipPath + ".tmp";
+
+        try
+        {
+            var files = Directory.GetFiles(world.FolderPath, "*", System.IO.SearchOption.AllDirectories);
+            var total = files.Sum(file => new FileInfo(file).Length);
+            var done = 0L;
+
+            using (var archive = ZipFile.Open(tempPath, ZipArchiveMode.Create))
+            {
+                foreach (var file in files)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var entryName = Path.GetRelativePath(world.FolderPath, file).Replace('\\', '/');
+                    archive.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
+
+                    done += new FileInfo(file).Length;
+                    progress?.Report(new FileProgress(done, total));
+                }
+            }
+
+            File.Move(tempPath, zipPath, overwrite: true);
+            return zipPath;
+        }
+        catch
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+            
+            throw;
+        }
+    }
+
+    public string Restore(string instanceId, string zipPath)
+    {
+        var savesDir = _paths.InstanceSaves(instanceId);
+        Directory.CreateDirectory(savesDir);
+
+        var staging = Path.Combine(savesDir, ".restore-" + Guid.NewGuid().ToString("n")[..8]);
+
+        try
+        {
+            ZipFile.ExtractToDirectory(zipPath, staging, overwriteFiles: true);
+
+            string sourceDir;
+            string baseName;
+
+            if (File.Exists(Path.Combine(staging, "level.dat")))
+            {
+                sourceDir = staging;
+                baseName = Regex.Replace(Path.GetFileNameWithoutExtension(zipPath), @"-\d{8}-\d{6}$", "");
+            }
+            else
+            {
+                var nested = Directory.Exists(staging)
+                    ? Directory.GetDirectories(staging).FirstOrDefault(dir => File.Exists(Path.Combine(dir, "level.dat")))
+                    : null;
+
+                if (nested is null)
+                    throw new InvalidDataException("that zip does not contain a minecraft world");
+
+                sourceDir = nested;
+                baseName = Path.GetFileName(nested);
+            }
+
+            if (string.IsNullOrWhiteSpace(baseName))
+                baseName = "Restored World";
+            
+            var dest = Path.Combine(savesDir, baseName);
+            var index = 2;
+
+            while (Directory.Exists(dest))
+                dest = Path.Combine(savesDir, $"{baseName} ({index++})");
+            
+            Directory.Move(sourceDir, dest);
+            return Path.GetFileName(dest);
+        }
+        finally
+        {
+            if (Directory.Exists(staging))
+                Directory.Delete(staging, recursive: true);
+        }
+    }
+
+    public void Delete(WorldInfo world)
+    {
+        if (!Directory.Exists(world.FolderPath))
+            return;
+
+        try
+        {
+            FileSystem.DeleteDirectory(world.FolderPath, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        }
+        catch
+        {
+            Directory.Delete(world.FolderPath, recursive: true);
+        }
+    }
+
     private static long GetFolderSize(string dir)
     {
         try
         {
             long total = 0;
-            foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            foreach (var file in Directory.EnumerateFiles(dir, "*", System.IO.SearchOption.AllDirectories))
                 total += new FileInfo(file).Length;
             return total;
         }
