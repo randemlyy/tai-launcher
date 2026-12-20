@@ -203,6 +203,7 @@ public sealed class GameLauncher
         int ramMb = 4096,
         string? javaPath = null,
         string? jvmArgs = null,
+        string? gameArgs = null,
         CancellationToken cancellationToken = default)
     {
         var option = new MLaunchOption
@@ -221,6 +222,15 @@ public sealed class GameLauncher
             option.ExtraJvmArguments = option.ExtraJvmArguments.Concat([MArgument.FromCommandLine(jvmArgs)]).ToArray();
 
             LogReceived?.Invoke($"JVM args: {jvmArgs}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(gameArgs))
+        {
+            option.ExtraGameArguments = (option.ExtraGameArguments ?? Array.Empty<MArgument>())
+                .Concat([MArgument.FromCommandLine(gameArgs)])
+                .ToArray();
+
+            LogReceived?.Invoke($"Game args: {gameArgs}");
         }
 
 		var java = ResolveJava(javaPath);

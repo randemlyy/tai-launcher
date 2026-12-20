@@ -469,6 +469,10 @@
                                             Classes="seg"
                                             Classes.active="{Binding IsWorldsTab}"
                                             Command="{Binding ShowWorldsCommand}" />
+                                    <Button Content="Servers"
+                                            Classes="seg"
+                                            Classes.active="{Binding IsServersTab}"
+                                            Command="{Binding ShowServersCommand}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -849,6 +853,119 @@
                                         Classes="danger"
                                         Command="{Binding DeleteSelectedWorldCommand}"
                                         IsVisible="{Binding ConfirmWorldDelete}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Servers Panel -->
+                <Grid Grid.Row="2"
+                      RowDefinitions="Auto,*,Auto"
+                      Margin="20,0,20,14"
+                      IsVisible="{Binding IsServersPanelVisible}">
+
+                    <Border Grid.Row="0"
+                            Background="{StaticResource BgCard}"
+                            BorderBrush="{StaticResource BorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Padding="10"
+                            Margin="0,10,0,0"
+                            IsVisible="{Binding IsAddingServer}">
+                        <Grid ColumnDefinitions="*,*,80,Auto" ColumnSpacing="6">
+                            <TextBox Text="{Binding NewServerName, Mode=TwoWay}"
+                                     PlaceholderText="Name (optional)" />
+                            <TextBox Grid.Column="1"
+                                     Text="{Binding NewServerHost, Mode=TwoWay}"
+                                     PlaceholderText="Address (e.g. play.example.com)" />
+                            <TextBox Grid.Column="2"
+                                     Text="{Binding NewServerPort, Mode=TwoWay}"
+                                     PlaceholderText="Port" />
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+                                <Button Content="Save"
+                                        Classes="accent"
+                                        Command="{Binding SaveServerCommand}" />
+                                <Button Content="Cancel"
+                                        Command="{Binding CancelAddServerCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1">
+                        <TextBlock Text="No servers yet. Add one to join it with a single click."
+                                   FontSize="12"
+                                   Foreground="{StaticResource TextMuted}"
+                                   MaxWidth="380"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasServers}" />
+
+                        <ListBox Classes="content"
+                                 ItemsSource="{Binding Servers}"
+                                 SelectedItem="{Binding SelectedServer, Mode=TwoWay}"
+                                 IsVisible="{Binding HasServers}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Margin="0,8,0,0"
+                                 Padding="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="core:ServerInfo">
+                                    <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                                        <Border Width="36" Height="36"
+                                                CornerRadius="6"
+                                                Background="{StaticResource BgCard}"
+                                                BorderBrush="{StaticResource BorderSubtle}"
+                                                BorderThickness="1">
+                                            <TextBlock Text="{Binding Initial}"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="13"
+                                                       FontWeight="Medium"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Address}"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <Border Grid.Row="2"
+                            BorderBrush="{StaticResource BorderSubtle}"
+                            BorderThickness="0,1,0,0"
+                            Padding="0,10,0,0"
+                            Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Button Content="Add server"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding BeginAddServerCommand}"
+                                    IsEnabled="{Binding CanBeginAddServer}"
+                                    IsVisible="{Binding !IsAddingServer}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <Button Content="Join"
+                                        Classes="accent"
+                                        Command="{Binding JoinServerCommand}"
+                                        IsEnabled="{Binding CanJoinServer}" />
+                                <Button Content="Delete"
+                                        Command="{Binding DeleteSelectedServerCommand}"
+                                        IsEnabled="{Binding CanActOnServer}"
+                                        IsVisible="{Binding !ConfirmServerDelete}" />
+                                <Button Content="Confirm delete"
+                                        Classes="danger"
+                                        Command="{Binding DeleteSelectedServerCommand}"
+                                        IsVisible="{Binding ConfirmServerDelete}" />
                             </StackPanel>
                         </Grid>
                     </Border>

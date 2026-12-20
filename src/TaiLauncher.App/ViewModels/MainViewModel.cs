@@ -29,6 +29,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly StreamWriter? _logFile;
     private readonly ModpackImporter _packs;
     private readonly WorldStore _worlds;
+    private readonly ServerStore _servers;
+
     private Instance? _attached;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _updatesCts;
@@ -125,6 +127,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsContentTab))]
     [NotifyPropertyChangedFor(nameof(IsContentListTab))]
     [NotifyPropertyChangedFor(nameof(IsWorldsPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsServersPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
     [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
     [NotifyPropertyChangedFor(nameof(IsModTab))]
@@ -133,15 +136,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public partial bool IsLogsTab { get; set; }
 
     public bool IsContentTab => !IsLogsTab;
-    public bool IsContentListTab => IsContentTab && !IsWorldsTab;
+    public bool IsContentListTab => IsContentTab && !IsWorldsTab && !IsServersTab;
     public bool IsWorldsPanelVisible => IsContentTab && IsWorldsTab;
-    public bool IsBrowseSupported => !IsWorldsTab;
+    public bool IsServersPanelVisible => IsContentTab && IsServersTab;
+    public bool IsBrowseSupported => !IsWorldsTab && !IsServersTab;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasInstance))]
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
     [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
     [NotifyPropertyChangedFor(nameof(SelectedRailItem))]
+    [NotifyPropertyChangedFor(nameof(CanBeginAddServer))]
     public partial Instance? SelectedInstance { get; set; }
 
     public ObservableCollection<WorldInfo> Worlds { get; } = new();
@@ -160,6 +165,38 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool ConfirmWorldDelete { get; set; }
 
+    public ObservableCollection<ServerInfo> Servers { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedServer))]
+    [NotifyPropertyChangedFor(nameof(CanActOnServer))]
+    [NotifyPropertyChangedFor(nameof(CanJoinServer))]
+    public partial ServerInfo? SelectedServer { get; set; }
+
+    public bool HasSelectedServer => SelectedServer is not null;
+    public bool CanActOnServer => HasSelectedServer && !IsBusy;
+    public bool CanJoinServer => HasSelectedServer && !IsBusy && !IsRunning;
+
+    [ObservableProperty]
+    public partial bool HasServers { get; set; }
+
+    [ObservableProperty]
+    public partial bool ConfirmServerDelete { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBeginAddServer))]
+    public partial bool IsAddingServer { get; set; }
+
+    [ObservableProperty]
+    public partial string NewServerName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewServerHost { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewServerPort { get; set; } = "25565";
+
+    public bool CanBeginAddServer => HasInstance && !IsAddingServer;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContentListTab))]
@@ -170,7 +207,18 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsModTab))]
     [NotifyPropertyChangedFor(nameof(IsPackTab))]
     [NotifyPropertyChangedFor(nameof(IsShaderTab))]
-    public partial bool IsWorldsTab { get; set; } 
+    public partial bool IsWorldsTab { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContentListTab))]
+    [NotifyPropertyChangedFor(nameof(IsServersPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseSupported))]
+    [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
+    [NotifyPropertyChangedFor(nameof(IsModTab))]
+    [NotifyPropertyChangedFor(nameof(IsPackTab))]
+    [NotifyPropertyChangedFor(nameof(IsShaderTab))]
+    public partial bool IsServersTab { get; set; }
 
     public Instance? SelectedRailItem
     {
@@ -191,10 +239,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
     [NotifyPropertyChangedFor(nameof(CanLoadMore))]
     [NotifyPropertyChangedFor(nameof(CanActOnWorld))]
+    [NotifyPropertyChangedFor(nameof(CanActOnServer))]
+    [NotifyPropertyChangedFor(nameof(CanJoinServer))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
+    [NotifyPropertyChangedFor(nameof(CanJoinServer))]
     public partial bool IsRunning { get; set; }
 
     [ObservableProperty]
@@ -211,9 +262,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public bool IsModSelected => SelectedType == ContentType.Mod;
     public bool IsPackSelected => SelectedType == ContentType.ResourcePack;
     public bool IsShaderSelected => SelectedType == ContentType.Shader;
-    public bool IsModTab => IsContentTab && !IsWorldsTab && IsModSelected;
-    public bool IsPackTab => IsContentTab && !IsWorldsTab && IsPackSelected;
-    public bool IsShaderTab => IsContentTab && !IsWorldsTab && IsShaderSelected;
+    public bool IsModTab => IsContentTab && !IsWorldsTab && !IsServersTab && IsModSelected;
+    public bool IsPackTab => IsContentTab && !IsWorldsTab && !IsServersTab && IsPackSelected;
+    public bool IsShaderTab => IsContentTab && !IsWorldsTab && !IsServersTab && IsShaderSelected;
     public string EmptyText => SelectedType.EmptyText();
 
     [ObservableProperty]
@@ -228,8 +279,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public partial bool IsBrowse { get; set; }
 
     public bool IsInstalledMode => !IsBrowse;
-    public bool IsInstalledTab => IsContentTab && !IsWorldsTab && IsInstalledMode;
-    public bool IsBrowseTab => IsContentTab && !IsWorldsTab && IsBrowse;
+    public bool IsInstalledTab => IsContentTab && !IsWorldsTab && !IsServersTab && IsInstalledMode;
+    public bool IsBrowseTab => IsContentTab && !IsWorldsTab && !IsServersTab && IsBrowse;
     public bool HasInstance => SelectedInstance is not null;
     public bool CanLaunch => HasInstance && !IsBusy && !IsRunning;
     public string SearchPlaceholder => SelectedInstance is null
@@ -296,6 +347,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         IsLogsTab = false;
         IsWorldsTab = false;
+        IsServersTab = false;
         SelectedType = type;
 
         if (!IsBrowse)
@@ -306,7 +358,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void ShowWorlds()
     {
         IsLogsTab = false;
+        IsServersTab = false;
         IsWorldsTab = true;
+        IsAddingServer = false;
         RefreshWorlds();
         Status = Worlds.Count == 0 ? "No worlds yet" : $"{Worlds.Count} {(Worlds.Count == 1 ? "world" : "worlds")}";
     }
@@ -340,6 +394,114 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         HasWorlds = Worlds.Count > 0;
+    }
+
+    [RelayCommand]
+    private void ShowServers()
+    {
+        IsLogsTab = false;
+        IsWorldsTab = false;
+        IsServersTab = true;
+        CancelAddServer();
+        RefreshServers();
+        Status = Servers.Count == 0 ? "No servers yet" : $"{Servers.Count} {(Servers.Count == 1 ? "server" : "servers")}";
+    }
+
+    private void RefreshServers()
+    {
+        var previousId = SelectedServer?.Id;
+
+        Servers.Clear();
+        SelectedServer = null;
+        ConfirmServerDelete = false;
+
+        if (SelectedInstance is not null)
+        {
+            foreach (var server in _servers.List(SelectedInstance.Id))
+                Servers.Add(server);
+        }
+
+        HasServers = Servers.Count > 0;
+        SelectedServer = Servers.FirstOrDefault(server => server.Id == previousId);
+    }
+
+    [RelayCommand]
+    private void BeginAddServer()
+    {
+        if (!HasInstance)
+            return;
+
+        ConfirmServerDelete = false;
+        NewServerName = "";
+        NewServerHost = "";
+        NewServerPort = "25565";
+        IsAddingServer = true;
+    }
+
+    [RelayCommand]
+    private void CancelAddServer()
+    {
+        IsAddingServer = false;
+        NewServerName = "";
+        NewServerHost = "";
+        NewServerPort = "25565";
+    }
+
+    [RelayCommand]
+    private void SaveServer()
+    {
+        if (SelectedInstance is not { } instance)
+            return;
+
+        ServerInfo? added;
+        var error = "";
+
+        try
+        {
+            added = _servers.Add(instance.Id, NewServerName, NewServerHost, NewServerPort, out error);
+        }
+        catch (Exception ex)
+        {
+            Status = "could not save server: " + ex.Message;
+            return;
+        }
+
+        if (added is null)
+        {
+            Status = error;
+            return;
+        }
+
+        CancelAddServer();
+        RefreshServers();
+        SelectedServer = Servers.FirstOrDefault(server => server.Id == added.Id);
+        Status = $"added {added.Name}";
+    }
+
+    [RelayCommand]
+    private void DeleteSelectedServer()
+    {
+        if (SelectedInstance is not { } instance || SelectedServer is not { } server || IsBusy)
+            return;
+
+        if (!ConfirmServerDelete)
+        {
+            ConfirmServerDelete = true;
+            return;
+        }
+
+        try
+        {
+            _servers.Remove(instance.Id, server.Id);
+        }
+        catch (Exception ex)
+        {
+            Status = "could not delete server: " + ex.Message;
+            return;
+        }
+
+        RefreshServers();
+        Status = $"deleted {server.Name}";
     }
 
     public string? GetBackupsFolder()
@@ -882,6 +1044,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _identities = _identityStore.Load();
         _modrinth = new ModrinthClient();
         _worlds = new WorldStore(paths);
+        _servers = new ServerStore(paths);
         SelectedSort = SortOptions[0];
         _launcher = new GameLauncher(paths);
         ScanJavaRuntimes();
@@ -1017,21 +1180,25 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         
         ConfirmDelete = false;
         IsEditOpen = false;
-        
+        CancelAddServer();
+        ConfirmServerDelete = false;
+
         if (value is null)
             IsBrowse = false;
 
         if (IsWorldsTab)
             RefreshWorlds();
+        else if (IsServersTab)
+            RefreshServers();
         else if (IsBrowse)
             _ = Search();
-
         else
             RefreshContent();
     }
     
     partial void OnSelectedFileChanged(ContentRow? value) => ConfirmFileDelete = false;
     partial void OnSelectedWorldChanged(WorldInfo? value) => ConfirmWorldDelete = false;
+    partial void OnSelectedServerChanged(ServerInfo? value) => ConfirmServerDelete = false;
 
     partial void OnSelectedTypeChanged(ContentType value)
     {
@@ -1166,7 +1333,18 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private async Task Play()
+    private Task Play() => LaunchInstanceAsync();
+
+    [RelayCommand]
+    private Task JoinServer()
+    {
+        if (SelectedServer is not { } server || IsBusy || IsRunning)
+            return Task.CompletedTask;
+
+        return LaunchInstanceAsync($"--server {server.Host} --port {server.Port}");
+    }
+
+    private async Task LaunchInstanceAsync(string? gameArgs = null)
     {
         if (SelectedInstance is null || IsBusy || IsRunning)
             return;
@@ -1208,7 +1386,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var gameDir = _paths.InstanceGame(instance.Id);
             var version = await _launcher.PrepareAsync(instance, _cts.Token);
 
-            AppendLog($"launch: {version} · {instance.RamMb} MB" + (string.IsNullOrWhiteSpace(instance.JvmArgs) ? "" : $" · JVM {instance.JvmArgs}"));
+            var extra = string.IsNullOrWhiteSpace(gameArgs) ? "" : $" · {gameArgs}";
+            AppendLog($"launch: {version} · {instance.RamMb} MB" +
+                (string.IsNullOrWhiteSpace(instance.JvmArgs) ? "" : $" · JVM {instance.JvmArgs}") + extra);
 
             session = await _launcher.LaunchAsync(
                 version,
@@ -1217,6 +1397,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 instance.RamMb,
                 javaPath,
                 instance.JvmArgs,
+                gameArgs,
                 _cts.Token
             );
 
