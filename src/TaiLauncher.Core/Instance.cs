@@ -16,6 +16,9 @@ public partial class Instance : ObservableObject
     public partial string Loader { get; set; } = "Vanilla";
 
     [ObservableProperty]
+    public partial string? LoaderVersion { get; set; }
+
+    [ObservableProperty]
     public partial int RamMb { get; set; } = 4096;
 
     [ObservableProperty]

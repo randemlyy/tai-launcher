@@ -56,6 +56,7 @@ public sealed class InstanceStore
             Name = source.Name + " copy",
             Version = source.Version,
             Loader = source.Loader,
+            LoaderVersion = source.LoaderVersion,
             RamMb = source.RamMb,
             JavaPath = source.JavaPath,
             JvmArgs = source.JvmArgs,

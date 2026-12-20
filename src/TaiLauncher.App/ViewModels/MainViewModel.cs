@@ -1324,7 +1324,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _store.Save(instance);
 
         if (e.PropertyName is nameof(Instance.Version) or nameof(Instance.Loader))
+        {
+            if (sender is Instance edited && edited.LoaderVersion is not null)
+                edited.LoaderVersion = null;
+
             OnPropertyChanged(nameof(SearchPlaceholder));
+        }
 
         if (e.PropertyName is nameof(Instance.Name) or nameof(Instance.LastPlayed))
             RefreshRail();

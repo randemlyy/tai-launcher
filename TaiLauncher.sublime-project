@@ -1,20 +1,43 @@
 {
-  "folders": [{ "path": "." }],
+  "folders": [
+    {
+      "path": ".",
+      "name": "TaiLauncher",
+      "folder_exclude_patterns": [
+        "bin",
+        "obj",
+        ".vs",
+        ".git"
+      ],
+      "file_exclude_patterns": [
+        "*.user",
+        "*.suo",
+        "*.sublime-workspace"
+      ]
+    }
+  ],
   "build_systems": [
     {
       "name": "dotnet build",
       "cmd": ["dotnet", "build", "TaiLauncher.sln"],
-      "working_dir": "$project_path",
-      "file_regex": "^(.*?)\\((\\d+),(\\d+)\\): (?:error|warning) (\\w+): (.*)$"
+      "working_dir": "${project_path}",
+      "file_regex": "^\\s*(.*?)\\((\\d+),(\\d+)\\): (?:error|warning) (\\w+): (.*)$"
     },
     {
       "name": "dotnet run",
       "cmd": ["dotnet", "run", "--project", "src/TaiLauncher.App"],
-      "working_dir": "$project_path"
+      "working_dir": "${project_path}",
+      "file_regex": "^\\s*(.*?)\\((\\d+),(\\d+)\\): (?:error|warning) (\\w+): (.*)$"
+    },
+    {
+      "name": "dotnet watch (Hot Reload)",
+      "cmd": ["dotnet", "watch", "run", "--project", "src/TaiLauncher.App"],
+      "working_dir": "${project_path}"
     }
   ],
   "settings": {
     "tab_size": 4,
-    "translate_tabs_to_spaces": true
+    "translate_tabs_to_spaces": true,
+    "trim_trailing_white_space_on_save": "all"
   }
 }

@@ -124,16 +124,28 @@ public sealed class GameLauncher
         {
             case "Fabric":
             {
-                LogReceived?.Invoke($"Installing Fabric for {instance.Version}...");
-                var versionName = await new FabricInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
+                var pin = instance.LoaderVersion?.Trim();
+                var installer = new FabricInstaller(Http);
+                LogReceived?.Invoke(string.IsNullOrEmpty(pin)
+                    ? $"Installing Fabric for {instance.Version}..."
+                    : $"Installing Fabric {pin} for {instance.Version}...");
+                var versionName = string.IsNullOrEmpty(pin)
+                    ? await installer.Install(instance.Version, _launcher.MinecraftPath)
+                    : await installer.Install(instance.Version, pin, _launcher.MinecraftPath);
                 LogReceived?.Invoke($"Fabric ready: {versionName}");
                 return versionName;
             }
 
             case "Quilt":
             {
-                LogReceived?.Invoke($"Installing Quilt for {instance.Version}...");
-                var versionName = await new QuiltInstaller(Http).Install(instance.Version, _launcher.MinecraftPath);
+                var pin = instance.LoaderVersion?.Trim();
+                var installer = new QuiltInstaller(Http);
+                LogReceived?.Invoke(string.IsNullOrEmpty(pin)
+                    ? $"Installing Quilt for {instance.Version}..."
+                    : $"Installing Quilt {pin} for {instance.Version}...");
+                var versionName = string.IsNullOrEmpty(pin)
+                    ? await installer.Install(instance.Version, _launcher.MinecraftPath)
+                    : await installer.Install(instance.Version, pin, _launcher.MinecraftPath);
                 LogReceived?.Invoke($"Quilt ready: {versionName}");
                 return versionName;
             }
@@ -154,43 +166,49 @@ public sealed class GameLauncher
 
 	private async Task<string> InstallForge(Instance instance, CancellationToken ct)
 	{
-		LogReceived?.Invoke($"Installing Forge for {instance.Version}...");
+		LogReceived?.Invoke(string.IsNullOrWhiteSpace(instance.LoaderVersion) ? $"Installing Forge for {instance.Version}..." : $"Installing Forge {instance.LoaderVersion} for {instance.Version}");
+        
+        var builds = (await new ForgeVersionLoader(Http).GetForgeVersions(instance.Version)).ToList();
+		ForgeVersion? build;
 
-		var builds = await new ForgeVersionLoader(Http).GetForgeVersions(instance.Version);
-		var build = builds.FirstOrDefault(b => b.IsRecommendedVersion)
-			?? builds.FirstOrDefault(b => b.IsLatestVersion)
-			?? builds.FirstOrDefault()
-			?? throw new InvalidOperationException($"No Forge build found for Minecraft {instance.Version}.");
+        if (string.IsNullOrWhiteSpace(instance.LoaderVersion))
+        {
+            build = builds.FirstOrDefault(b => b.IsRecommendedVersion)
+                ?? builds.FirstOrDefault(b => b.IsLatestVersion)
+                ?? builds.FirstOrDefault();
+        }
+        else
+        {
+            build = builds.FirstOrDefault(b =>
+                string.Equals(b.ForgeVersionName, instance.LoaderVersion, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(b.ForgeVersionName, $"{instance.Version}-{instance.LoaderVersion}", StringComparison.OrdinalIgnoreCase));
+        }
 
-		var installer = new ForgeInstallerVersionMapper().CreateInstaller(build);
+        if (build is null)
+        {
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(instance.LoaderVersion)
+                ? $"No Forge build found for Minecraft {instance.Version}"
+                : $"Forge {instance.LoaderVersion} is not available for Minecraft {instance.Version}. Edit the instance and pick another version");
 
-		await _launcher.InstallAsync(instance.Version, cancellationToken: ct);
+        }
 
-		var options = ForgeOptions(ct);
-		options.JavaPath = ResolveJava(instance.JavaPath);
 
-		if (options.JavaPath is null)
-		{
-			var version = await _launcher.GetVersionAsync(instance.Version, ct);
-			options.JavaPath = _launcher.GetJavaPath(version) ?? _launcher.GetDefaultJavaPath() ?? throw new InvalidOperationException("Forge requires a Java runtime. Set a Java path in instance settings.");
-		}
-
-		await installer.Install(_launcher.MinecraftPath, _launcher.GameInstaller, options);
-		await _launcher.GetAllVersionsAsync(ct);
-
-		LogReceived?.Invoke($"Forge ready: {installer.VersionName}");
-		return installer.VersionName;
-
+        var installer = new ForgeInstallerVersionMapper().CreateInstaller(build);
 	}
 
 	private async Task<string> InstallNeoForge(Instance instance, CancellationToken ct)
 	{
-		LogReceived?.Invoke($"Installing NeoForge for {instance.Version}...");
+		LogReceived?.Invoke(string.IsNullOrWhiteSpace(instance.LoaderVersion)
+			? $"Installing NeoForge for {instance.Version}..."
+			: $"Installing NeoForge {instance.LoaderVersion} for {instance.Version}...");
 
 		var options = ForgeOptions(ct);
 		options.JavaPath = ResolveJava(instance.JavaPath);
 
-		var version = await new NeoForgeInstaller(_launcher).Install(instance.Version, options);
+		var installer = new NeoForgeInstaller(_launcher);
+		var version = string.IsNullOrWhiteSpace(instance.LoaderVersion)
+			? await installer.Install(instance.Version, options)
+			: await installer.Install(instance.Version, instance.LoaderVersion, options);
 
 		LogReceived?.Invoke($"NeoForge ready: {version}");
 		return version;
