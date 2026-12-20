@@ -381,6 +381,22 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         });
     }
 
+    [RelayCommand]
+    private void OpenScreenshotsFolder()
+    {
+        if (SelectedInstance is null)
+            return;
+
+        var dir = _paths.InstanceScreenshots(SelectedInstance.Id);
+        Directory.CreateDirectory(dir);
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = dir,
+            UseShellExecute = true,
+        });
+    }
+
     private void RefreshWorlds()
     {
         Worlds.Clear();

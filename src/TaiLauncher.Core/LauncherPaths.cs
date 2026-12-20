@@ -32,4 +32,6 @@ public sealed class LauncherPaths
     public string InstanceBackups(string id) => Path.Combine(Root, "backups", id);
 
     public string InstanceServers(string id) => Path.Combine(InstanceDir(id), "servers.json");
+
+    public string InstanceScreenshots(string id) => Path.Combine(InstanceGame(id), "screenshots");
 }

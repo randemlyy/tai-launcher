@@ -398,6 +398,7 @@
                             <Button.Flyout>
                                 <MenuFlyout>
                                     <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
+                                    <MenuItem Header="Screenshots folder" Command="{Binding OpenScreenshotsFolderCommand}" />
                                     <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" />
                                     <MenuItem Header="Duplicate with files" Command="{Binding CloneWithFilesCommand}" />
                                 </MenuFlyout>
