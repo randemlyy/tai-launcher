@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -103,6 +104,40 @@ public partial class MainWindow : Window
 
         if (DataContext is MainViewModel viewModel)
             viewModel.RestoreRamInput();
+    }
+
+    private async void ExportPack_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel || viewModel.SelectedInstance is not { } instance)
+            return;
+
+        var top = TopLevel.GetTopLevel(this);
+        if (top is null)
+            return;
+
+        var name = string.Concat(instance.Name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            name = "modpack";
+
+        var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export modpack",
+            SuggestedFileName = name + ".mrpack",
+            DefaultExtension = "mrpack",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Modrinth modpack")
+                {
+                    Patterns = ["*.mrpack"],
+                },
+            ],
+        });
+
+        var path = file?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        await viewModel.ExportPack(path);
     }
 
     private async void ImportPack_Click(object? sender, RoutedEventArgs e)

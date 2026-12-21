@@ -28,6 +28,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly ModrinthClient _modrinth;
     private readonly StreamWriter? _logFile;
     private readonly ModpackImporter _packs;
+    private readonly ModpackExporter _exporter;
     private readonly WorldStore _worlds;
     private readonly ServerStore _servers;
     private const int PackPageSize = 20;
@@ -1391,6 +1392,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ScanJavaRuntimes();
 
         _packs = new ModpackImporter(paths, _store);
+        _exporter = new ModpackExporter(paths);
         _packs.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
         _packs.Progress += (done, total) => Dispatcher.UIThread.Post(() =>
         {
@@ -2038,6 +2040,23 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         Status = $"added {count} file{(count == 1 ? "" : "s")}";
         RefreshContent();
+    }
+
+    public async Task ExportPack(string path)
+    {
+        if (SelectedInstance is not { } instance || IsBusy || IsRunning)
+            return;
+
+        var dest = path.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase) ? path : path + ".mrpack";
+
+        Status = $"Exporting {instance.Name}...";
+
+        await RunBusyAsync(async ct =>
+        {
+            var count = await _exporter.ExportAsync(instance, dest, _modrinth, ct);
+            Status = $"Exported {Path.GetFileName(dest)}";
+            AppendLog($"exported {instance.Name} ({count} files) to {dest}");
+        }, _ => $"Could not export {instance.Name}");
     }
 
     public async Task ImportPack(string? path)
