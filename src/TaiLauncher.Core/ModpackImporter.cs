@@ -23,6 +23,14 @@ public sealed class ModpackImporter
 
     public async Task<Instance> ImportAsync(string file, CancellationToken ct = default, string? projectId = null, string? versionId = null)
     {
+        var fileName = Path.GetFileName(file);
+
+        if (string.Equals(fileName, "instance.cfg", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(fileName, "mmc-pack.json", StringComparison.OrdinalIgnoreCase))
+        {
+            return await ImportPrismAsync(file, ct);
+        }
+
         var temp = Path.Combine(Path.GetTempPath(), "tai-pack-" + Guid.NewGuid().ToString("n")[..8]);
         Directory.CreateDirectory(temp);
 
@@ -71,6 +79,174 @@ public sealed class ModpackImporter
         {
             Directory.Delete(temp, true);
         }
+    }
+
+    private async Task<Instance> ImportPrismAsync(string file, CancellationToken ct)
+    {
+        var root = Path.GetDirectoryName(Path.GetFullPath(file));
+        if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+            throw new InvalidOperationException("Could not find that Prism or MultiMC instance folder.");
+
+        var cfgPath = Path.Combine(root, "instance.cfg");
+        var mmcPath = Path.Combine(root, "mmc-pack.json");
+
+        if (!File.Exists(mmcPath))
+            throw new InvalidOperationException("That folder has no mmc-pack.json, so the version and loader can't be read.");
+
+        var name = Path.GetFileName(root);
+
+        if (File.Exists(cfgPath))
+        {
+            var cfg = ReadIni(File.ReadAllText(cfgPath));
+            if (cfg.TryGetValue("name", out var configured) && !string.IsNullOrWhiteSpace(configured))
+                name = configured.Trim();
+        }
+
+        var mmc = JsonSerializer.Deserialize<MmcPack>(File.ReadAllText(mmcPath), Json)
+            ?? throw new InvalidOperationException("Could not read mmc-pack.json.");
+
+        var version = "";
+        var loader = "Vanilla";
+        string? loaderVersion = null;
+
+        foreach (var component in mmc.Components ?? [])
+        {
+            var uid = component.Uid?.Trim().ToLowerInvariant() ?? "";
+            var value = component.Version?.Trim() ?? "";
+
+            switch (uid)
+            {
+                case "net.minecraft":
+                    if (value.Length > 0)
+                        version = value;
+                    break;
+                case "net.fabricmc.fabric-loader":
+                    loader = "Fabric";
+                    loaderVersion = value.Length > 0 ? value : null;
+                    break;
+                case "org.quiltmc.quilt-loader":
+                    loader = "Quilt";
+                    loaderVersion = value.Length > 0 ? value : null;
+                    break;
+                case "net.minecraftforge":
+                    loader = "Forge";
+                    loaderVersion = value.Length > 0 ? value : null;
+                    break;
+                case "net.neoforged":
+                case "net.neoforged.neoforge":
+                    loader = "NeoForge";
+                    loaderVersion = value.Length > 0 ? value : null;
+                    break;
+            }
+        }
+
+        if (version.Length == 0)
+            throw new InvalidOperationException("mmc-pack.json has no Minecraft version.");
+
+        var instance = new Instance
+        {
+            Name = name,
+            Version = version,
+            Loader = loader,
+            LoaderVersion = loaderVersion,
+        };
+
+        _store.Save(instance);
+
+        try
+        {
+            var source = Path.Combine(root, ".minecraft");
+            if (!Directory.Exists(source))
+                source = Path.Combine(root, "minecraft");
+
+            if (Directory.Exists(source))
+                await CopyFolderAsync(source, _paths.InstanceGame(instance.Id), ct);
+
+            foreach (var iconName in new[] { "icon.png", "icon.jpg", "icon.jpeg" })
+            {
+                var icon = Path.Combine(root, iconName);
+                if (!File.Exists(icon))
+                    continue;
+
+                var dest = Path.Combine(_paths.InstanceDir(instance.Id), "icon" + Path.GetExtension(icon).ToLowerInvariant());
+                File.Copy(icon, dest, true);
+                instance.IconPath = dest;
+                _store.Save(instance);
+                break;
+            }
+
+            Log?.Invoke($"imported {instance.Name} ({instance.Version}, {instance.Loader})");
+            return instance;
+        }
+        catch
+        {
+            Directory.Delete(_paths.InstanceDir(instance.Id), true);
+            throw;
+        }
+    }
+
+    private async Task CopyFolderAsync(string source, string target, CancellationToken ct)
+    {
+        var files = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).ToList();
+        var done = 0;
+        Directory.CreateDirectory(target);
+
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var dest = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+
+            await using (var input = File.OpenRead(file))
+            await using (var output = File.Create(dest))
+                await input.CopyToAsync(output, ct);
+
+            done++;
+            Progress?.Invoke(done, files.Count);
+        }
+    }
+
+    private static Dictionary<string, string> ReadIni(string text)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var general = true;
+
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.Trim();
+
+            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';'))
+                continue;
+
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                general = string.Equals(line[1..^1].Trim(), "General", StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+
+            if (!general)
+                continue;
+
+            var split = line.IndexOf('=');
+            if (split <= 0)
+                continue;
+
+            values[line[..split].Trim()] = line[(split + 1)..].Trim();
+        }
+
+        return values;
+    }
+
+    private sealed class MmcPack
+    {
+        public List<MmcComponent>? Components { get; set; }
+    }
+
+    private sealed class MmcComponent
+    {
+        public string? Uid { get; set; }
+        public string? Version { get; set; }
     }
 
     internal static ModpackIndex ReadIndex(string zipPath, string extractDir)

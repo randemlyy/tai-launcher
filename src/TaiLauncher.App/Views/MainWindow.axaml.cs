@@ -152,9 +152,9 @@ public partial class MainWindow : Window
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Modrinth packs")
+                new FilePickerFileType("Modrinth, Prism, and MultiMC packs")
                 {
-                    Patterns = ["*.mrpack"],
+                    Patterns = ["*.mrpack", "instance.cfg", "mmc-pack.json"],
                 },
             ],
         });

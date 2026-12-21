@@ -1434,14 +1434,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _packs = new ModpackImporter(paths, _store);
         _exporter = new ModpackExporter(paths);
         _updater = new ModpackUpdater(paths, _store);
-        _packs.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
-        _packs.Progress += (done, total) => Dispatcher.UIThread.Post(() =>
+        _packs.Log += line => OnUi(() => AppendLog(line));
+        _packs.Progress += (done, total) => OnUi(() =>
         {
             ProgressPercent = total > 0 ? done * 100.0 / total : 0;
-            Status = $"downloading pack: {done}/{total}";
+            Status = $"importing pack: {done}/{total}";
         });
-        _updater.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
-        _updater.Progress += (done, total) => Dispatcher.UIThread.Post(() =>
+        _updater.Log += line => OnUi(() => AppendLog(line));
+        _updater.Progress += (done, total) => OnUi(() =>
         {
             ProgressPercent = total > 0 ? done * 100.0 / total : 0;
             Status = $"updating modpack: {done}/{total}";
@@ -1480,6 +1480,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             _ = CheckUpdatesAsync();
     }
     
+    private static void OnUi(Action action)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            action();
+        else
+            Dispatcher.UIThread.Post(action);
+    }
+
     private async Task CheckUpdatesAsync()
     {
         try
@@ -2124,7 +2132,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             RefreshRail();
             SelectedInstance = instance;
             Status = $"Imported {instance.Name}";
-        }, _ => "Could not import that pack");
+        }, ex => ex is InvalidOperationException ? ex.Message : "Could not import that pack");
     }
 
     private void RefreshContent()
