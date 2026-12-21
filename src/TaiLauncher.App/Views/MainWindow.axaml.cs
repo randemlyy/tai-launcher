@@ -63,6 +63,17 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void PackSearchBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+
+        if (DataContext is MainViewModel viewModel)
+            viewModel.SearchPacksCommand.Execute(null);
+
+        e.Handled = true;
+    }
+
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))

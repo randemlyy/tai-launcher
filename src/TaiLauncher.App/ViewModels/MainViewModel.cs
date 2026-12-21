@@ -30,6 +30,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly ModpackImporter _packs;
     private readonly WorldStore _worlds;
     private readonly ServerStore _servers;
+    private const int PackPageSize = 20;
+    private ModrinthSearchQuery? _lastPackQuery;
+    private int _packFetched;
+    private bool _packCategoriesLoaded;
+    private bool _loadingPackCategories;
 
     private Instance? _attached;
     private CancellationTokenSource? _cts;
@@ -64,6 +69,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
     public ObservableCollection<ModrinthSearchHit> SearchResults { get; } = new();
+
+    public ObservableCollection<ModrinthSearchHit> PackResults { get; } = new();
+    public ObservableCollection<PackVersionOption> PackVersions { get; } = new();
+    public ObservableCollection<CategoryOption> PackCategoryOptions { get; } = new();
+    public ObservableCollection<string> PackVersionFilters { get; } = new();
+    public string[] PackLoaderOptions { get; } = ["Any loader", "Fabric", "Quilt", "Forge", "NeoForge"];
 
     public ObservableCollection<CategoryOption> CategoryOptions { get; } = new();
 
@@ -126,8 +137,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContentTab))]
     [NotifyPropertyChangedFor(nameof(IsContentListTab))]
+    [NotifyPropertyChangedFor(nameof(IsModpacksPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsWorldsPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsServersPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseSupported))]
     [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
     [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
     [NotifyPropertyChangedFor(nameof(IsModTab))]
@@ -135,11 +148,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsShaderTab))]
     public partial bool IsLogsTab { get; set; }
 
-    public bool IsContentTab => !IsLogsTab;
+    public bool IsContentTab => !IsLogsTab && !IsModpacksTab;
     public bool IsContentListTab => IsContentTab && !IsWorldsTab && !IsServersTab;
+    public bool IsModpacksPanelVisible => IsModpacksTab && !IsLogsTab;
     public bool IsWorldsPanelVisible => IsContentTab && IsWorldsTab;
     public bool IsServersPanelVisible => IsContentTab && IsServersTab;
-    public bool IsBrowseSupported => !IsWorldsTab && !IsServersTab;
+    public bool IsBrowseSupported => IsContentTab && !IsWorldsTab && !IsServersTab;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasInstance))]
@@ -220,6 +234,20 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsShaderTab))]
     public partial bool IsServersTab { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContentTab))]
+    [NotifyPropertyChangedFor(nameof(IsContentListTab))]
+    [NotifyPropertyChangedFor(nameof(IsModpacksPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsWorldsPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsServersPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseSupported))]
+    [NotifyPropertyChangedFor(nameof(IsInstalledTab))]
+    [NotifyPropertyChangedFor(nameof(IsBrowseTab))]
+    [NotifyPropertyChangedFor(nameof(IsModTab))]
+    [NotifyPropertyChangedFor(nameof(IsPackTab))]
+    [NotifyPropertyChangedFor(nameof(IsShaderTab))]
+    public partial bool IsModpacksTab { get; set; }
+
     public Instance? SelectedRailItem
     {
         get => SelectedInstance;
@@ -238,6 +266,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanInstall))]
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
     [NotifyPropertyChangedFor(nameof(CanLoadMore))]
+    [NotifyPropertyChangedFor(nameof(CanLoadMorePacks))]
+    [NotifyPropertyChangedFor(nameof(CanCreatePack))]
     [NotifyPropertyChangedFor(nameof(CanActOnWorld))]
     [NotifyPropertyChangedFor(nameof(CanActOnServer))]
     [NotifyPropertyChangedFor(nameof(CanJoinServer))]
@@ -246,6 +276,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
     [NotifyPropertyChangedFor(nameof(CanJoinServer))]
+    [NotifyPropertyChangedFor(nameof(CanCreatePack))]
     public partial bool IsRunning { get; set; }
 
     [ObservableProperty]
@@ -314,15 +345,51 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public bool CanInstall => HasSelectedHit && !IsBusy;
 
     [ObservableProperty]
+    public partial string PackSearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string SelectedPackVersionFilter { get; set; } = "Any version";
+
+    [ObservableProperty]
+    public partial string SelectedPackLoader { get; set; } = "Any loader";
+
+    [ObservableProperty]
+    public partial CategoryOption? SelectedPackCategory { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLoadMorePacks))]
+    [NotifyPropertyChangedFor(nameof(CanCreatePack))]
+    public partial bool IsPackSearching { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasPackResults { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLoadMorePacks))]
+    public partial bool HasMorePacks { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreatePack))]
+    public partial ModrinthSearchHit? SelectedPack { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreatePack))]
+    public partial PackVersionOption? SelectedPackVersionOption { get; set; }
+
+    public bool CanLoadMorePacks => HasMorePacks && !IsPackSearching && !IsBusy;
+    public bool CanCreatePack => SelectedPack is not null && SelectedPackVersionOption is not null && !IsBusy && !IsPackSearching && !IsRunning;
+
+    [ObservableProperty]
     public partial bool ConfirmDelete { get; set; }
 
     [RelayCommand]
     private void ShowLogs()
     {
         IsLogsTab = !IsLogsTab;
+        if (IsLogsTab)
+            IsModpacksTab = false;
         Status = "Ready";
     }
-
     [RelayCommand]
     private void ToggleEdit()
     {
@@ -346,6 +413,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void ShowType(ContentType type)
     {
         IsLogsTab = false;
+        IsModpacksTab = false;
         IsWorldsTab = false;
         IsServersTab = false;
         SelectedType = type;
@@ -358,6 +426,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void ShowWorlds()
     {
         IsLogsTab = false;
+        IsModpacksTab = false;
+
         IsServersTab = false;
         IsWorldsTab = true;
         IsAddingServer = false;
@@ -416,6 +486,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void ShowServers()
     {
         IsLogsTab = false;
+        IsModpacksTab = false;
         IsWorldsTab = false;
         IsServersTab = true;
         CancelAddServer();
@@ -642,6 +713,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void ShowInstalled()
     {
         IsLogsTab = false;
+        IsModpacksTab = false;
+
         IsBrowse = false;
         RefreshContent();
         Status = ContentFiles.Count == 0 ? "nothing installed yet" : $"{ContentFiles.Count} installed";
@@ -657,10 +730,261 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         IsLogsTab = false;
+        IsModpacksTab = false;
         IsBrowse = true;
         _ = LoadCategoriesAsync(SelectedType);
         _ = Search();
     }
+
+    [RelayCommand]
+    private void ShowModpacks()
+    {
+        IsLogsTab = false;
+        IsWorldsTab = false;
+        IsServersTab = false;
+        IsAddingServer = false;
+        IsModpacksTab = true;
+        _ = LoadPackCategoriesAsync();
+        _ = SearchPacks();
+    }
+
+    [RelayCommand]
+    private async Task SearchPacks()
+    {
+        if (IsPackSearching || IsBusy)
+            return;
+        
+        IsPackSearching = true;
+
+        try
+        {
+            var text = PackSearchText.Trim();
+            var version = SelectedPackVersionFilter == "Any version" ? null : SelectedPackVersionFilter;
+            var loader = PackLoaderSlug(SelectedPackLoader);
+            var query = new ModrinthSearchQuery
+            {
+                Text = text,
+                ProjectType = "modpack",
+                Category = SelectedPackCategory?.Slug,
+                Loader = loader,
+                GameVersion = version,
+                Index = text.Length == 0 ? "downloads" : "relevance",
+                Limit = PackPageSize,
+            };
+
+
+            Status = text.Length == 0 ? "loading popular modpacks..." : $"searching for {text}...";
+
+            var page = await _modrinth.SearchAsync(query);
+
+            _lastPackQuery = query;
+            _packFetched = page.Hits.Count;
+            ApplyPackResults(page, append: false);
+
+            Status = !HasPackResults
+                ? "no modpacks matched, try another filter"
+                : page.TotalHits == 1
+                    ? "1 modpack"
+                    : $"{page.TotalHits} modpacks";
+        }
+        catch (Exception ex)
+        {
+            Status = "Modrinth did not answer, try again";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsPackSearching = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadMorePacks()
+    {
+        if (_lastPackQuery is not { } query || !HasMorePacks || IsPackSearching || IsBusy)
+            return;
+        
+        IsPackSearching = true;
+
+        try
+        {
+            Status = "loading more...";
+
+            var page = await _modrinth.SearchAsync(query with { Offset = _packFetched });
+
+            _packFetched += page.Hits.Count;
+            ApplyPackResults(page, append: true);
+
+            Status = $"showing {PackResults.Count} of {page.TotalHits}";
+        }
+        catch (Exception ex)
+        {
+            Status = "Modrinth did not answer, try again";
+            AppendLog(ex.ToString());
+        }
+        finally
+        {
+            IsPackSearching = false;
+        }
+    }
+
+    private void ApplyPackResults(ModrinthSearchResponse page, bool append)
+    {
+        if (!append)
+        {
+            PackResults.Clear();
+            SelectedPack = null;
+            PackVersions.Clear();
+            SelectedPackVersionOption = null;
+        }
+
+        var seen = PackResults.Select(hit => hit.ProjectId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var hit in page.Hits.Where(hit => seen.Add(hit.ProjectId)))
+            PackResults.Add(hit);
+        
+        HasPackResults = PackResults.Count > 0;
+        HasMorePacks = page.Hits.Count > 0 && _packFetched < page.TotalHits;
+    }
+
+    private async Task LoadPackCategoriesAsync()
+    {
+        if (_packCategoriesLoaded)
+            return;
+        
+        _packCategoriesLoaded = true;
+
+        try
+        {
+            var categories = await _modrinth.GetCategoriesAsync();
+            _loadingPackCategories = true;
+
+            PackCategoryOptions.Clear();
+            PackCategoryOptions.Add(new CategoryOption("Any category", null));
+
+            foreach (var option in categories
+                .Where(category => category.ProjectType == "modpack" && category.Header == "categories")
+                .Select(category => new CategoryOption(CategoryLabel(category.Name), category.Name))
+                .OrderBy(option => option.Label, StringComparer.OrdinalIgnoreCase))
+            {
+                PackCategoryOptions.Add(option);
+            }
+            
+            SelectedPackCategory = PackCategoryOptions[0];
+        }
+        catch (Exception ex)
+        {
+            _packCategoriesLoaded = false;
+            AppendLog("could not load categories: " + ex.Message);
+        }
+        finally
+        {
+            _loadingPackCategories = false;
+        }
+    }
+
+        [RelayCommand]
+    private async Task CreatePackInstance()
+    {
+        if (SelectedPack is not { } pack || SelectedPackVersionOption is not { } option || IsBusy || IsRunning || IsPackSearching)
+            return;
+
+        var version = option.Version;
+        var name = pack.Title;
+
+        await RunBusyAsync(async ct =>
+        {
+            var temp = Path.Combine(Path.GetTempPath(), "tai-mrpack-" + Guid.NewGuid().ToString("n")[..8]);
+            Directory.CreateDirectory(temp);
+
+            try
+            {
+                Status = $"Downloading {name}...";
+
+                var progress = new Progress<FileProgress>(file =>
+                {
+                    ProgressPercent = file.Percent;
+                    Status = $"Downloading {name} · {file.BytesDone / 1_000_000.0:0.0} / {file.BytesTotal / 1_000_000.0:0.0} MB";
+                });
+
+                var file = await _modrinth.DownloadAsync(version, temp, progress, ct);
+                ct.ThrowIfCancellationRequested();
+
+                Status = $"Importing {name}...";
+
+                var instance = await _packs.ImportAsync(file, ct, pack.ProjectId, version.Id);
+
+                Instances.Add(instance);
+                RefreshRail();
+
+                IsLogsTab = false;
+                IsModpacksTab = false;
+                IsWorldsTab = false;
+                IsServersTab = false;
+                IsBrowse = false;
+                SelectedType = ContentType.Mod;
+                SelectedInstance = instance;
+                RefreshContent();
+
+                Status = $"Created {instance.Name}";
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(temp, true);
+                }
+                catch
+                {
+                }
+            }
+        }, _ => $"Could not create an instance from {name}, try again");
+    }
+
+    private async Task LoadPackVersionsAsync(ModrinthSearchHit hit)
+    {
+        try
+        {
+            var loader = PackLoaderSlug(SelectedPackLoader);
+            var version = SelectedPackVersionFilter == "Any version" ? null : SelectedPackVersionFilter;
+            var versions = await _modrinth.GetVersionsAsync(hit.ProjectId, loader, version);
+
+            if (SelectedPack?.ProjectId != hit.ProjectId)
+                return;
+
+            var ordered = versions
+                .OrderByDescending(item => item.VersionType == "release")
+                .ThenByDescending(item => item.DatePublished)
+                .Select(item => new PackVersionOption(item, $"{item.VersionNumber} · {item.VersionType}"))
+                .ToList();
+
+            PackVersions.Clear();
+
+            foreach (var item in ordered)
+                PackVersions.Add(item);
+
+            SelectedPackVersionOption = PackVersions.FirstOrDefault();
+
+            Status = PackVersions.Count == 0
+                ? $"No versions of {hit.Title} match those filters"
+                : $"{hit.Title}: {PackVersions.Count} {(PackVersions.Count == 1 ? "version" : "versions")}";
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not load versions, try again";
+            AppendLog(ex.ToString());
+        }
+    }
+
+    private static string? PackLoaderSlug(string loader) => loader switch
+    {
+        "Fabric" => "fabric",
+        "Quilt" => "quilt",
+        "Forge" => "forge",
+        "NeoForge" => "neoforge",
+        _ => null,
+    };
+
 
     [RelayCommand]
     private async Task Search()
@@ -1062,6 +1386,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _worlds = new WorldStore(paths);
         _servers = new ServerStore(paths);
         SelectedSort = SortOptions[0];
+        PackVersionFilters.Add("Any version");
         _launcher = new GameLauncher(paths);
         ScanJavaRuntimes();
 
@@ -1131,7 +1456,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 Versions.Clear();
 
                 foreach (var version in versions)
+                {
                     Versions.Add(version);
+                    PackVersionFilters.Add(version);
+                }
             });
         }
         catch (Exception ex)
@@ -1202,6 +1530,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (value is null)
             IsBrowse = false;
 
+        if (IsModpacksTab)
+            return;
+
         if (IsWorldsTab)
             RefreshWorlds();
         else if (IsServersTab)
@@ -1216,8 +1547,40 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnSelectedWorldChanged(WorldInfo? value) => ConfirmWorldDelete = false;
     partial void OnSelectedServerChanged(ServerInfo? value) => ConfirmServerDelete = false;
 
+    partial void OnSelectedPackChanged(ModrinthSearchHit? value)
+    {
+        PackVersions.Clear();
+        SelectedPackVersionOption = null;
+
+        if (value is not null)
+        {
+            _ = LoadPackVersionsAsync(value);
+        }
+    }
+
+    partial void OnSelectedPackLoaderChanged(string value)
+    {
+        if (IsModpacksPanelVisible && !_loadingPackCategories)
+            _ = SearchPacks();
+    }
+
+    partial void OnSelectedPackVersionFilterChanged(string value)
+    {
+        if (IsModpacksPanelVisible && !_loadingPackCategories)
+            _ = SearchPacks();
+    }
+
+    partial void OnSelectedPackCategoryChanged(CategoryOption? value)
+    {
+        if (IsModpacksPanelVisible && !_loadingPackCategories)
+            _ = SearchPacks();
+    }
+
     partial void OnSelectedTypeChanged(ContentType value)
     {
+        if (IsModpacksTab)
+            return;
+            
         if (IsBrowse)
         {
             _ = LoadCategoriesAsync(value);
