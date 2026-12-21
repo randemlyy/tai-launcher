@@ -29,6 +29,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly StreamWriter? _logFile;
     private readonly ModpackImporter _packs;
     private readonly ModpackExporter _exporter;
+    private readonly ModpackUpdater _updater;
     private readonly WorldStore _worlds;
     private readonly ServerStore _servers;
     private const int PackPageSize = 20;
@@ -269,6 +270,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanLoadMore))]
     [NotifyPropertyChangedFor(nameof(CanLoadMorePacks))]
     [NotifyPropertyChangedFor(nameof(CanCreatePack))]
+    [NotifyPropertyChangedFor(nameof(CanUpdateModpack))]
     [NotifyPropertyChangedFor(nameof(CanActOnWorld))]
     [NotifyPropertyChangedFor(nameof(CanActOnServer))]
     [NotifyPropertyChangedFor(nameof(CanJoinServer))]
@@ -278,7 +280,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanLaunch))]
     [NotifyPropertyChangedFor(nameof(CanJoinServer))]
     [NotifyPropertyChangedFor(nameof(CanCreatePack))]
+    [NotifyPropertyChangedFor(nameof(CanUpdateModpack))]
     public partial bool IsRunning { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUpdateModpack))]
+    public partial bool HasModpack { get; set; }
+
+    public bool CanUpdateModpack => HasModpack && !IsBusy && !IsRunning;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsModSelected))]
@@ -1325,6 +1334,37 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
+    private async Task UpdateModpack()
+    {
+        if (SelectedInstance is not { } instance || !HasModpack || IsBusy || IsRunning)
+            return;
+
+        await RunBusyAsync(async ct =>
+        {
+            var manifest = _updater.LoadManifest(instance);
+            if (manifest is null)
+            {
+                Status = "Could not read the modpack info";
+                return;
+            }
+
+            Status = $"Checking {instance.Name} for updates...";
+
+            var progress = new Progress<FileProgress>(file =>
+            {
+                ProgressPercent = file.Percent;
+                Status = $"Downloading modpack update · {file.BytesDone / 1_000_000.0:0.0} / {file.BytesTotal / 1_000_000.0:0.0} MB";
+            });
+
+            var result = await _updater.UpdateAsync(instance, manifest, _modrinth, progress, ct);
+            Status = result.Message;
+
+            if (result.Updated)
+                RefreshContent();
+        }, _ => $"Could not update {instance.Name}");
+    }
+
+    [RelayCommand]
     private void OpenContentFolder()
     {
         if (SelectedInstance is null)
@@ -1393,11 +1433,18 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         _packs = new ModpackImporter(paths, _store);
         _exporter = new ModpackExporter(paths);
+        _updater = new ModpackUpdater(paths, _store);
         _packs.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
         _packs.Progress += (done, total) => Dispatcher.UIThread.Post(() =>
         {
             ProgressPercent = total > 0 ? done * 100.0 / total : 0;
             Status = $"downloading pack: {done}/{total}";
+        });
+        _updater.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
+        _updater.Progress += (done, total) => Dispatcher.UIThread.Post(() =>
+        {
+            ProgressPercent = total > 0 ? done * 100.0 / total : 0;
+            Status = $"updating modpack: {done}/{total}";
         });
 
         foreach (var instance in _store.LoadAll())
@@ -1528,6 +1575,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         IsEditOpen = false;
         CancelAddServer();
         ConfirmServerDelete = false;
+        HasModpack = value is not null && _updater.HasManifest(value);
 
         if (value is null)
             IsBrowse = false;

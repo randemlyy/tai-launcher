@@ -30,14 +30,7 @@ public sealed class ModpackImporter
 
         try
         {
-            ZipFile.ExtractToDirectory(file, temp, true);
-
-            var indexPath = Path.Combine(temp, "modrinth.index.json");
-            if (!File.Exists(indexPath))
-                throw new InvalidOperationException("That file isn't a Modrinth modpack (.mrpack). Pick an .mrpack file.");
-
-            var index = JsonSerializer.Deserialize<ModpackIndex>(File.ReadAllText(indexPath), Json)
-                ?? throw new InvalidOperationException("Could not read the modpack index.");
+            var index = ReadIndex(file, temp);
 
             var deps = index.Dependencies ?? [];
 
@@ -61,7 +54,7 @@ public sealed class ModpackImporter
             });
 
             var game = _paths.InstanceGame(instance.Id);
-            await Download(index.Files ?? [], game, ct);
+            await DownloadAsync(index.Files ?? [], game, (done, total) => Progress?.Invoke(done, total), ct);
             CopyOverrides(temp, game);
 
             Log?.Invoke($"imported {instance.Name} ({instance.Version}, {instance.Loader})");
@@ -80,7 +73,19 @@ public sealed class ModpackImporter
         }
     }
 
-    private async Task Download(List<ModpackFile> files, string game, CancellationToken ct)
+    internal static ModpackIndex ReadIndex(string zipPath, string extractDir)
+    {
+        ZipFile.ExtractToDirectory(zipPath, extractDir, true);
+
+        var indexPath = Path.Combine(extractDir, "modrinth.index.json");
+        if (!File.Exists(indexPath))
+            throw new InvalidOperationException("That file isn't a Modrinth modpack (.mrpack). Pick an .mrpack file.");
+
+        return JsonSerializer.Deserialize<ModpackIndex>(File.ReadAllText(indexPath), Json)
+            ?? throw new InvalidOperationException("Could not read the modpack index.");
+    }
+
+    internal static async Task DownloadAsync(IReadOnlyList<ModpackFile> files, string game, Action<int, int>? progress, CancellationToken ct)
     {
         var done = 0;
 
@@ -114,7 +119,7 @@ public sealed class ModpackImporter
             }
 
             done++;
-            Progress?.Invoke(done, files.Count);
+            progress?.Invoke(done, files.Count);
         }
     }
 
@@ -138,7 +143,7 @@ public sealed class ModpackImporter
         }
     }
 
-    private static string? ResolveSafePath(string root, string relativePath)
+    internal static string? ResolveSafePath(string root, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
             return null;
@@ -153,7 +158,7 @@ public sealed class ModpackImporter
         return fullTarget.StartsWith(fullRoot, comparison) ? fullTarget : null;
     }
 
-    private static string LoaderOf(Dictionary<string, string> deps)
+    internal static string LoaderOf(Dictionary<string, string> deps)
     {
         if (deps.ContainsKey("fabric-loader")) return "Fabric";
         if (deps.ContainsKey("quilt-loader")) return "Quilt";
@@ -162,7 +167,7 @@ public sealed class ModpackImporter
         return "Vanilla";
     }
 
-    private static string? LoaderVersionOf(Dictionary<string, string> deps)
+    internal static string? LoaderVersionOf(Dictionary<string, string> deps)
     {
         var value = deps.GetValueOrDefault("fabric-loader")
             ?? deps.GetValueOrDefault("quilt-loader")
