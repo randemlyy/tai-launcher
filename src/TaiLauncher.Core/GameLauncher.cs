@@ -194,6 +194,23 @@ public sealed class GameLauncher
 
 
         var installer = new ForgeInstallerVersionMapper().CreateInstaller(build);
+
+		await _launcher.InstallAsync(instance.Version, cancellationToken: ct);
+
+		var options = ForgeOptions(ct);
+		options.JavaPath = ResolveJava(instance.JavaPath);
+
+		if (options.JavaPath is null)
+		{
+			var version = await _launcher.GetVersionAsync(instance.Version, ct);
+			options.JavaPath = _launcher.GetJavaPath(version) ?? _launcher.GetDefaultJavaPath() ?? throw new InvalidOperationException("Forge requires a Java runtime. Set a Java path in instance settings.");
+		}
+
+		await installer.Install(_launcher.MinecraftPath, _launcher.GameInstaller, options);
+		await _launcher.GetAllVersionsAsync(ct);
+
+		LogReceived?.Invoke($"Forge ready: {installer.VersionName}");
+		return installer.VersionName;
 	}
 
 	private async Task<string> InstallNeoForge(Instance instance, CancellationToken ct)
