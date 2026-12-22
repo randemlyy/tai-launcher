@@ -1314,7 +1314,7 @@
                 BorderBrush="{StaticResource BorderSubtle}"
                 BorderThickness="0,1,0,0"
                 Padding="16,7">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
                 <TextBlock Text="{Binding Status}"
                            FontSize="12"
                            Foreground="{StaticResource TextMuted}"
@@ -1329,6 +1329,11 @@
                              VerticalAlignment="Center"
                              IsVisible="{Binding IsBusy}" />
                 <Button Grid.Column="2"
+                        Content="View crash"
+                        Classes="compact"
+                        Command="{Binding ViewCrashCommand}"
+                        IsVisible="{Binding HasCrash}" />
+                <Button Grid.Column="3"
                         Content="Cancel"
                         Classes="compact"
                         Command="{Binding CancelCommand}"

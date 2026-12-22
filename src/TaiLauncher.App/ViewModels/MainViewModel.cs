@@ -288,6 +288,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanUpdateModpack))]
     public partial bool HasModpack { get; set; }
 
+    [ObservableProperty]
+    public partial bool HasCrash { get; set; }
+
     public bool CanUpdateModpack => HasModpack && !IsBusy && !IsRunning;
 
     [ObservableProperty]
@@ -1780,6 +1783,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ProgressPercent = 0;
         _log.Clear();
         LogText = string.Empty;
+        HasCrash = false;
         _cts = new CancellationTokenSource();
 
         LaunchSession? session = null;
@@ -1810,7 +1814,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 _cts.Token
             );
 
-            session.Log += line => Dispatcher.UIThread.Post(() => AppendLog(line));
+            session.Log += line => Dispatcher.UIThread.Post(() =>
+            {
+                AppendLog(line);
+                if (IsCrashLine(line))
+                    HasCrash = true;
+            });
 
             if (_cts.IsCancellationRequested)
             {
@@ -1832,6 +1841,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             session?.Dispose();
             Status = "Could not start the game";
             AppendLog(ex.ToString());
+            HasCrash = true;
+
             return;
         }
         finally
@@ -1853,6 +1864,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             Status = exitCode == 0
                 ? "Game exited successfully."
                 : $"Game exited with code {exitCode}";
+
+            if (exitCode != 0)
+                HasCrash = true;
         }
         finally
         {
@@ -1884,6 +1898,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         Status = "Stopping game...";
         _session?.Cancel();
+    }
+
+    [RelayCommand]
+    private void ViewCrash()
+    {
+        IsLogsTab = true;
+        IsEditOpen = false;
     }
 
     [RelayCommand]
@@ -2019,6 +2040,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         LogText = _log.ToString();
     }
+    private static bool IsCrashLine(string line) =>
+    line.Contains("Exception in thread", StringComparison.Ordinal) ||
+    line.Contains("Unhandled exception", StringComparison.OrdinalIgnoreCase) ||
+    line.Contains("Minecraft Crash Report", StringComparison.OrdinalIgnoreCase) ||
+    line.Contains("FATAL ERROR", StringComparison.OrdinalIgnoreCase);
 
     public async Task<string?> UploadLogAsync()
     {
