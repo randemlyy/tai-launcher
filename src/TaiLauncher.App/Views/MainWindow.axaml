@@ -1149,10 +1149,19 @@
                         <TextBlock Text="Launcher and game output"
                                    Classes="field"
                                    VerticalAlignment="Center" />
-                        <Button Grid.Column="1"
-                                Content="Copy"
-                                Classes="compact"
-                                Click="CopyLog_Click" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Content="Copy"
+                                    Classes="compact"
+                                    Click="CopyLog_Click" />
+                            <Button Content="Open folder"
+                                    Classes="compact"
+                                    Command="{Binding OpenLogsFolderCommand}" />
+                            <Button Content="Upload"
+                                    Classes="compact"
+                                    Click="UploadLog_Click"
+                                    IsEnabled="{Binding !IsBusy}"
+                                    ToolTip.Tip="Shares this log at mclo.gs and copies the link" />
+                        </StackPanel>
                     </Grid>
 
                     <TextBox x:Name="LogBox"

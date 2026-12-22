@@ -32,6 +32,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly ModpackUpdater _updater;
     private readonly WorldStore _worlds;
     private readonly ServerStore _servers;
+    private readonly LogUploader _uploader;
     private const int PackPageSize = 20;
     private ModrinthSearchQuery? _lastPackQuery;
     private int _packFetched;
@@ -448,33 +449,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void OpenWorldsFolder()
     {
-        if (SelectedInstance is null)
-            return;
-        
-        var dir = _paths.InstanceSaves(SelectedInstance.Id);
-        Directory.CreateDirectory(dir);
-
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = dir,
-            UseShellExecute = true,
-        });
+        if (SelectedInstance is not null)
+            OpenDirectory(_paths.InstanceSaves(SelectedInstance.Id));
     }
 
     [RelayCommand]
     private void OpenScreenshotsFolder()
     {
-        if (SelectedInstance is null)
-            return;
-
-        var dir = _paths.InstanceScreenshots(SelectedInstance.Id);
-        Directory.CreateDirectory(dir);
-
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = dir,
-            UseShellExecute = true,
-        });
+        if (SelectedInstance is not null)
+            OpenDirectory(_paths.InstanceScreenshots(SelectedInstance.Id));
     }
 
     private void RefreshWorlds()
@@ -614,17 +597,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void OpenBackupsFolder()
     {
-        if (GetBackupsFolder() is not { } dir)
-            return;
-        
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = dir,
-            UseShellExecute = true,
-        });
-        
+        if (GetBackupsFolder() is { } dir)
+            OpenDirectory(dir);
     }
-
 
     [RelayCommand]
     private async Task BackupWorld()
@@ -1367,17 +1342,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void OpenContentFolder()
     {
-        if (SelectedInstance is null)
-            return;
-
-        var dir = _paths.InstanceContent(SelectedInstance.Id, SelectedType);
-        Directory.CreateDirectory(dir);
-
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = dir,
-            UseShellExecute = true
-        });
+        if (SelectedInstance is not null)
+            OpenDirectory(_paths.InstanceContent(SelectedInstance.Id, SelectedType));
     }
 
     [RelayCommand]
@@ -1434,6 +1400,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _packs = new ModpackImporter(paths, _store);
         _exporter = new ModpackExporter(paths);
         _updater = new ModpackUpdater(paths, _store);
+        _uploader = new LogUploader();
         _packs.Log += line => OnUi(() => AppendLog(line));
         _packs.Progress += (done, total) => OnUi(() =>
         {
@@ -2024,16 +1991,19 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void OpenFolder()
-    {
-        var dir = SelectedInstance is null ? _paths.Root : _paths.InstanceGame(SelectedInstance.Id);
+    private void OpenFolder() =>
+        OpenDirectory(SelectedInstance is null ? _paths.Root : _paths.InstanceGame(SelectedInstance.Id));
 
+    [RelayCommand]
+    private void OpenLogsFolder() => OpenDirectory(_paths.Logs);
+
+    private static void OpenDirectory(string dir)
+    {
         Directory.CreateDirectory(dir);
 
-        Process.Start(new ProcessStartInfo
-        {
+        Process.Start(new ProcessStartInfo{
             FileName = dir,
-            UseShellExecute = true
+            UseShellExecute = true,
         });
     }
 
@@ -2049,6 +2019,38 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         LogText = _log.ToString();
     }
+
+    public async Task<string?> UploadLogAsync()
+    {
+        if (IsBusy)
+            return null;
+
+        if (string.IsNullOrWhiteSpace(LogText))
+        {
+            Status = "Nothing to upload yet.";
+            return null;
+        }
+
+        var content = LogText;
+        string? url = null;
+
+        Status = "Uploading log...";
+
+        await RunBusyAsync(async ct =>
+        {
+            url = await _uploader.UploadAsync(content, ct);
+            AppendLog($"log uploaded: {url}");
+            Status = "Log uploaded";
+        }, ex => ex switch
+        {
+            InvalidOperationException => ex.Message,
+            HttpRequestException => "Could not reach mclo.gs, check your connection",
+            _ => "Could not upload the log, try again"
+        });
+
+        return url;
+    }
+
 
     public void SetIcon(string? sourcePath)
     {
@@ -2324,6 +2326,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _cts?.Dispose();
         _session?.Dispose();
         _modrinth.Dispose();
+        _uploader.Dispose();
         _logFile?.Dispose();
     }
 }

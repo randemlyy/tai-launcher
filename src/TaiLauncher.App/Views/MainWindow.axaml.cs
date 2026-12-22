@@ -193,7 +193,34 @@ public partial class MainWindow : Window
         }
         catch
         {
-            // Ignore transient OS clipboard lock failures
+        }
+    }
+
+    private async void UploadLog_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel)
+            return;
+
+        var url = await viewModel.UploadLogAsync();
+        if (string.IsNullOrWhiteSpace(url))
+            return;
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+
+        if (clipboard is null)
+        {
+            viewModel.Status = $"log uploaded: {url}";
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(url);
+            viewModel.Status = "Log uploaded, link copied";
+        }
+        catch
+        {
+            viewModel.Status = $"Log uploaded: {url}";
         }
     }
 
