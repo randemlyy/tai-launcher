@@ -1282,6 +1282,30 @@
                                         <TextBlock Text="Optional flags passed to Java. An -Xmx flag here overrides Memory."
                                                    Classes="hint" />
                                     </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Game arguments" Classes="field" />
+                                        <TextBox Text="{Binding SelectedInstance.GameArgs, Mode=TwoWay}"
+                                                 PlaceholderText="--fullscreen"
+                                                 FontFamily="Consolas"
+                                                 FontSize="12" />
+                                        <TextBlock Text="Optional flags passed to the game."
+                                                   Classes="hint" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Environment variables" Classes="field" />
+                                        <TextBox Text="{Binding SelectedInstance.EnvVars, Mode=TwoWay}"
+                                                 PlaceholderText="KEY=value"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 MinHeight="56"
+                                                 FontFamily="Consolas"
+                                                 FontSize="12" />
+                                        <TextBlock Text="One KEY=value per line."
+                                                   Classes="hint" />
+                                    </StackPanel>
+                                </StackPanel>
                                 </StackPanel>
                             </Expander>
 

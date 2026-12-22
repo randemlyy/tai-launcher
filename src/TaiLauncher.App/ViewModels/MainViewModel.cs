@@ -5,6 +5,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -1799,7 +1801,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var gameDir = _paths.InstanceGame(instance.Id);
             var version = await _launcher.PrepareAsync(instance, _cts.Token);
 
-            var extra = string.IsNullOrWhiteSpace(gameArgs) ? "" : $" · {gameArgs}";
+            var args = string.Join(" ", new[] { instance.GameArgs, gameArgs }
+                .Where(a => !string.IsNullOrWhiteSpace(a))
+                .Select(a => a!.Trim()));
+
+            var extra = string.IsNullOrWhiteSpace(args) ? "" : $" · {args}";
             AppendLog($"launch: {version} · {instance.RamMb} MB" +
                 (string.IsNullOrWhiteSpace(instance.JvmArgs) ? "" : $" · JVM {instance.JvmArgs}") + extra);
 
@@ -1810,7 +1816,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 instance.RamMb,
                 javaPath,
                 instance.JvmArgs,
-                gameArgs,
+                string.IsNullOrWhiteSpace(args) ? null : args,
+                instance.EnvVars,
                 _cts.Token
             );
 
@@ -2002,6 +2009,31 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ConfirmDelete = false;
     }
 
+    [RelayCommand]
+    private void DeleteSelected()
+    {
+        if (IsEditOpen)
+        {
+            Delete();
+            return;
+        }
+
+        if (IsInstalledTab && SelectedFile is not null)
+        {
+            DeleteSelectedFile();
+            return;
+        }
+
+        if (IsWorldsPanelVisible && SelectedWorld is not null)
+        {
+            DeleteSelectedWorld();
+            return;
+        }
+
+        if (IsServersPanelVisible && SelectedServer is not null)
+            DeleteSelectedServer();
+    }
+
     private string NextName()
     {
         var number = 1;
@@ -2151,6 +2183,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Status = "Reading pack...";
         _log.Clear();
         LogText = string.Empty;
+        HasCrash = false;
         IsLogsTab = true;
 
         await RunBusyAsync(async ct =>

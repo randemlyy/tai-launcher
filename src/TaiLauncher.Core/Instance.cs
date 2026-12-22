@@ -31,5 +31,11 @@ public partial class Instance : ObservableObject
     public partial string? IconPath { get; set; }
 
     [ObservableProperty]
+    public partial string? GameArgs { get; set; }
+
+    [ObservableProperty]
+    public partial string? EnvVars { get; set; }
+
+    [ObservableProperty]
     public partial DateTime? LastPlayed { get; set; }
 }

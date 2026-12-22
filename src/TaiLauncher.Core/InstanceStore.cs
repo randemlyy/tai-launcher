@@ -60,6 +60,8 @@ public sealed class InstanceStore
             RamMb = source.RamMb,
             JavaPath = source.JavaPath,
             JvmArgs = source.JvmArgs,
+            GameArgs = source.GameArgs,
+            EnvVars = source.EnvVars,
         };
 
         if (!string.IsNullOrWhiteSpace(source.IconPath) && File.Exists(source.IconPath))

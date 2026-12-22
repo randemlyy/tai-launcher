@@ -239,6 +239,7 @@ public sealed class GameLauncher
         string? javaPath = null,
         string? jvmArgs = null,
         string? gameArgs = null,
+        string? envVars = null,
         CancellationToken cancellationToken = default)
     {
         var option = new MLaunchOption
@@ -284,6 +285,14 @@ public sealed class GameLauncher
             process.StartInfo.RedirectStandardError = true;
             process.EnableRaisingEvents = true;
 
+            var env = ParseEnv(envVars);
+
+            foreach (var pair in env)
+                process.StartInfo.Environment[pair.Key] = pair.Value;
+
+            if (env.Count > 0)
+                LogReceived?.Invoke($"Env vars: {string.Join(", ", env.Keys)}");
+
             var session = new LaunchSession(process, version);
 
             process.OutputDataReceived += (_, e) =>
@@ -308,5 +317,23 @@ public sealed class GameLauncher
             process.Dispose();
             throw;
         }
+    }
+
+    private static Dictionary<string, string> ParseEnv(string? raw)
+    {
+        var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (string.IsNullOrWhiteSpace(raw))
+            return env;
+
+        foreach (var line in raw.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var index = line.IndexOf('=');
+
+            if (index > 0)
+                env[line[..index].Trim()] = line[(index+1)..].Trim();
+        }
+
+        return env;
     }
 }

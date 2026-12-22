@@ -77,10 +77,45 @@ public partial class MainWindow : Window
 
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
+        if (DataContext is not MainViewModel viewModel)
+            return;
+
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             InstanceSearchBox.Focus();
             InstanceSearchBox.SelectAll();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            viewModel.PlayCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Delete && e.Source is not TextBox)
+        {
+            viewModel.DeleteSelectedCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            if (InstanceSearchBox.IsFocused && !string.IsNullOrEmpty(viewModel.InstanceSearch))
+                return;
+
+            if (viewModel.IsSettingUp && viewModel.HasAccount)
+                viewModel.CancelSetupCommand.Execute(null);
+            else if (viewModel.IsEditOpen)
+                viewModel.ToggleEditCommand.Execute(null);
+            else if (viewModel.IsAddingServer)
+                viewModel.CancelAddServerCommand.Execute(null);
+            else
+                return;
+
             e.Handled = true;
         }
     }
