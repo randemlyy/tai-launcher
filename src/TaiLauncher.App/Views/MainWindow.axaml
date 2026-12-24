@@ -278,27 +278,33 @@
                             BorderBrush="{StaticResource BorderSubtle}"
                             BorderThickness="0,1,0,0"
                             Padding="14,10">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Username}"
-                                           FontSize="13"
-                                           FontWeight="Medium"
-                                           TextTrimming="CharacterEllipsis" />
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Ellipse Width="6" Height="6"
-                                             Fill="#4ade80"
-                                             VerticalAlignment="Center" />
-                                    <TextBlock Text="Offline"
-                                               FontSize="11"
-                                               Foreground="{StaticResource TextMuted}" />
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Username}"
+                                               FontSize="13"
+                                               FontWeight="Medium"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Ellipse Width="6" Height="6"
+                                                 Fill="#4ade80"
+                                                 VerticalAlignment="Center" />
+                                        <TextBlock Text="Offline"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource TextMuted}" />
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                            <Button Grid.Column="1"
-                                    Content="Change"
+                                <Button Grid.Column="1"
+                                        Content="Change"
+                                        Classes="compact"
+                                        Command="{Binding ChangeNameCommand}"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+                            <Button Content="Settings"
                                     Classes="compact"
-                                    Command="{Binding ChangeNameCommand}"
-                                    VerticalAlignment="Center" />
-                        </Grid>
+                                    HorizontalAlignment="Stretch"
+                                    Command="{Binding ToggleSettingsCommand}" />
+                        </StackPanel>
                     </Border>
 
                     <!-- Instance List -->
@@ -427,7 +433,7 @@
                         BorderBrush="{StaticResource BorderSubtle}"
                         BorderThickness="0,1,0,1"
                         Padding="20,7"
-                        IsVisible="{Binding !IsEditOpen}">
+                        IsVisible="{Binding !IsNavVisible}">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <Border Background="{StaticResource BgRail}"
@@ -1306,7 +1312,6 @@
                                                    Classes="hint" />
                                     </StackPanel>
                                 </StackPanel>
-                                </StackPanel>
                             </Expander>
 
                             <Border Classes="card" BorderBrush="{StaticResource DangerBorder}">
@@ -1325,6 +1330,63 @@
                                                 IsVisible="{Binding ConfirmDelete}" />
                                     </StackPanel>
                                 </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+
+                        <!-- Settings Panel -->
+                <Grid Grid.Row="2"
+                      Background="{StaticResource BgCanvas}"
+                      IsVisible="{Binding IsSettingsOpen}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel MaxWidth="560"
+                                    Margin="24,18,24,24"
+                                    HorizontalAlignment="Stretch"
+                                    Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Settings" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock Text="Defaults for every instance. Set a value on an instance to override it." Classes="hint" />
+                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Content="Done"
+                                        Command="{Binding ToggleSettingsCommand}"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="12">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Default JVM arguments" Classes="field" />
+                                        <TextBox Text="{Binding DefaultJvmArgs, Mode=TwoWay}"
+                                                 PlaceholderText="-XX:+UseG1GC"
+                                                 FontFamily="Consolas"
+                                                 FontSize="12" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Default game arguments" Classes="field" />
+                                        <TextBox Text="{Binding DefaultGameArgs, Mode=TwoWay}"
+                                                 PlaceholderText="--fullscreen"
+                                                 FontFamily="Consolas"
+                                                 FontSize="12" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Default environment variables" Classes="field" />
+                                        <TextBox Text="{Binding DefaultEnvVars, Mode=TwoWay}"
+                                                 PlaceholderText="KEY=value"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 MinHeight="64"
+                                                 FontFamily="Consolas"
+                                                 FontSize="12" />
+                                        <TextBlock Text="One KEY=value per line." Classes="hint" />
+                                    </StackPanel>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>

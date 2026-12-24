@@ -109,6 +109,8 @@ public partial class MainWindow : Window
 
             if (viewModel.IsSettingUp && viewModel.HasAccount)
                 viewModel.CancelSetupCommand.Execute(null);
+            else if (viewModel.IsSettingsOpen)
+                viewModel.ToggleSettingsCommand.Execute(null);
             else if (viewModel.IsEditOpen)
                 viewModel.ToggleEditCommand.Execute(null);
             else if (viewModel.IsAddingServer)

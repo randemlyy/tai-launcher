@@ -137,7 +137,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public partial bool ConfirmFileDelete { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNavVisible))]
     public partial bool IsEditOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNavVisible))]
+    public partial bool IsSettingsOpen { get; set; }
+
+    public bool IsNavVisible => !IsEditOpen && !IsSettingsOpen;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContentTab))]
@@ -396,6 +403,33 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public bool CanCreatePack => SelectedPack is not null && SelectedPackVersionOption is not null && !IsBusy && !IsPackSearching && !IsRunning;
 
     [ObservableProperty]
+    public partial string DefaultJvmArgs { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string DefaultGameArgs { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string DefaultEnvVars { get; set; } = "";
+
+    partial void OnDefaultJvmArgsChanged(string value)
+    {
+        _settings.DefaultJvmArgs = value;
+        _settingsStore.Save(_settings);
+    }
+
+    partial void OnDefaultGameArgsChanged(string value)
+    {
+        _settings.DefaultGameArgs = value;
+        _settingsStore.Save(_settings);
+    }
+
+    partial void OnDefaultEnvVarsChanged(string value)
+    {
+        _settings.DefaultEnvVars = value;
+        _settingsStore.Save(_settings);
+    }
+
+    [ObservableProperty]
     public partial bool ConfirmDelete { get; set; }
 
     [RelayCommand]
@@ -406,15 +440,31 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             IsModpacksTab = false;
         Status = "Ready";
     }
+
     [RelayCommand]
     private void ToggleEdit()
     {
         ConfirmDelete = false;
 
         if (!IsEditOpen)
+        {
             IsLogsTab = false;
+            IsSettingsOpen = false;
+        }
 
         IsEditOpen = !IsEditOpen;
+    }
+
+    [RelayCommand]
+    private void ToggleSettings()
+    {
+        if (!IsSettingsOpen)
+        {
+            IsEditOpen = false;
+            ConfirmDelete = false;
+        }
+
+        IsSettingsOpen = !IsSettingsOpen;
     }
 
     [RelayCommand]
@@ -1387,6 +1437,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _settingsStore = new SettingsStore(paths);
         _settings = _settingsStore.Load();
         Username = _settings.Username ?? "";
+        DefaultJvmArgs = _settings.DefaultJvmArgs ?? "";
+        DefaultGameArgs = _settings.DefaultGameArgs ?? "";
+        DefaultEnvVars = _settings.DefaultEnvVars ?? "";
         NameInput = Username;
         IsSettingUp = !HasAccount;
 
@@ -1781,6 +1834,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var instance = SelectedInstance;
         IsLogsTab = true;
         IsEditOpen = false;
+        IsSettingsOpen = false;
         IsBusy = true;
         ProgressPercent = 0;
         _log.Clear();
@@ -1801,13 +1855,23 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var gameDir = _paths.InstanceGame(instance.Id);
             var version = await _launcher.PrepareAsync(instance, _cts.Token);
 
-            var args = string.Join(" ", new[] { instance.GameArgs, gameArgs }
+            var jvmArgs = string.IsNullOrWhiteSpace(instance.JvmArgs)
+                ? _settings.DefaultJvmArgs
+                : instance.JvmArgs;
+            var instanceGameArgs = string.IsNullOrWhiteSpace(instance.GameArgs)
+                ? _settings.DefaultGameArgs
+                : instance.GameArgs;
+            var envVars = string.IsNullOrWhiteSpace(instance.EnvVars)
+                ? _settings.DefaultEnvVars
+                : instance.EnvVars;
+
+            var args = string.Join(" ", new[] { instanceGameArgs, gameArgs }
                 .Where(a => !string.IsNullOrWhiteSpace(a))
                 .Select(a => a!.Trim()));
 
             var extra = string.IsNullOrWhiteSpace(args) ? "" : $" · {args}";
             AppendLog($"launch: {version} · {instance.RamMb} MB" +
-                (string.IsNullOrWhiteSpace(instance.JvmArgs) ? "" : $" · JVM {instance.JvmArgs}") + extra);
+                (string.IsNullOrWhiteSpace(jvmArgs) ? "" : $" · JVM {jvmArgs}") + extra);
 
             session = await _launcher.LaunchAsync(
                 version,
@@ -1815,9 +1879,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 gameDir,
                 instance.RamMb,
                 javaPath,
-                instance.JvmArgs,
+                jvmArgs,
                 string.IsNullOrWhiteSpace(args) ? null : args,
-                instance.EnvVars,
+                envVars,
                 _cts.Token
             );
 
@@ -1912,6 +1976,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         IsLogsTab = true;
         IsEditOpen = false;
+        IsSettingsOpen = false;
     }
 
     [RelayCommand]
@@ -1931,6 +1996,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         RefreshRail();
         SelectedInstance = instance;
         IsLogsTab = false;
+        IsSettingsOpen = false;
         IsEditOpen = true;
     }
 
@@ -2012,6 +2078,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void DeleteSelected()
     {
+        if (IsSettingsOpen)
+            return;
+
         if (IsEditOpen)
         {
             Delete();
@@ -2184,6 +2253,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _log.Clear();
         LogText = string.Empty;
         HasCrash = false;
+        IsSettingsOpen = false;
         IsLogsTab = true;
 
         await RunBusyAsync(async ct =>
