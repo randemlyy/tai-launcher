@@ -120,9 +120,35 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool IsSettingUp { get; set; }
 
+    public ObservableCollection<string> Accounts { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNewAccountNameValid))]
+    public partial string NewAccountName { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemoveAccount))]
+    public partial string? SelectedAccount { get; set; }
+
+
+
     public bool HasAccount => !string.IsNullOrEmpty(Username);
     public bool IsNameValid => Regex.IsMatch(NameInput, "^[A-Za-z0-9_]{3,16}$");
     public string SetupButtonText => HasAccount ? "Save" : "Start playing";
+    public bool IsNewAccountNameValid => Regex.IsMatch(NewAccountName.Trim(), "^[A-Za-z0-9_]{3,16}$");
+    public bool CanRemoveAccount => SelectedAccount is not null;
+
+    partial void OnSelectedAccountChanged(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || string.Equals(value, Username, StringComparison.OrdinalIgnoreCase))
+            return;
+        Username = value;
+        _settings.Username = value;
+        _settings.Accounts = Accounts.ToList();
+        _settingsStore.Save(_settings);
+        Status = $"Switched to {value}";
+
+    }
 
     [ObservableProperty]
     public partial string Status { get; set; } = "Ready";
@@ -144,7 +170,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsNavVisible))]
     public partial bool IsSettingsOpen { get; set; }
 
-    public bool IsNavVisible => !IsEditOpen && !IsSettingsOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNavVisible))]
+    public partial bool IsAccountsOpen { get; set; }
+
+
+    public bool IsNavVisible => !IsEditOpen && !IsSettingsOpen && !IsAccountsOpen;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContentTab))]
@@ -450,6 +481,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         {
             IsLogsTab = false;
             IsSettingsOpen = false;
+            IsAccountsOpen = false;
         }
 
         IsEditOpen = !IsEditOpen;
@@ -461,10 +493,24 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (!IsSettingsOpen)
         {
             IsEditOpen = false;
+            IsAccountsOpen = false;
             ConfirmDelete = false;
         }
 
         IsSettingsOpen = !IsSettingsOpen;
+    }
+
+    [RelayCommand]
+    private void ToggleAccounts()
+    {
+        if (!IsAccountsOpen)
+        {
+            IsEditOpen = false;
+            IsSettingsOpen = false;
+            ConfirmDelete = false;
+        }
+
+        IsAccountsOpen = !IsAccountsOpen;
     }
 
     [RelayCommand]
@@ -1408,18 +1454,76 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             return;
         
         Username = NameInput.Trim();
+
+        if (!Accounts.Contains(Username, StringComparer.OrdinalIgnoreCase))
+            Accounts.Add(Username);
+
+        SelectedAccount = Accounts.FirstOrDefault(a => string.Equals(a, Username, StringComparison.OrdinalIgnoreCase));
         _settings.Username = Username;
+        _settings.Accounts = Accounts.ToList();
         _settingsStore.Save(_settings);
         IsSettingUp = false;
     }
 
     [RelayCommand]
-    private void ChangeName()
+    private void AddAccount()
     {
-        NameInput = Username;
-        IsSettingUp = true;
+        var name = NewAccountName.Trim();
+
+        if (!Regex.IsMatch(name, "^[A-Za-z0-9_]{3,16}$"))
+            return;
+
+        var existing = Accounts.FirstOrDefault(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null)
+        {
+            SelectedAccount = existing;
+            NewAccountName = "";
+            Status = $"{existing} already exists";
+            return;
+        }
+
+        Accounts.Add(name);
+        SelectedAccount = name;
+        _settings.Username = Username;
+        _settings.Accounts = Accounts.ToList();
+        _settingsStore.Save(_settings);
+        NewAccountName = "";
+        Status = $"Added {name}";
     }
 
+    [RelayCommand]
+    private void RemoveAccount()
+    {
+        if (SelectedAccount is not { } account)
+            return;
+
+        var index = Accounts.IndexOf(account);
+        if (index < 0)
+            return;
+
+        Accounts.RemoveAt(index);
+        _settings.Accounts = Accounts.ToList();
+
+        if (Accounts.Count == 0)
+        {
+            Username = "";
+            SelectedAccount = null;
+            _settings.Username = null;
+            _settingsStore.Save(_settings);
+            NameInput = "";
+            IsAccountsOpen = false;
+            IsSettingUp = true;
+            Status = "Add an offline account to play";
+            return;
+        }
+
+        SelectedAccount = null;
+        SelectedAccount = Accounts[Math.Min(index, Accounts.Count - 1)];
+        _settingsStore.Save(_settings);
+        Status = $"Removed {account}";
+
+    }
     [RelayCommand]
     private void CancelSetup()
     {
@@ -1436,12 +1540,26 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _logFile?.WriteLine($"{DateTime.Now:u} {Environment.OSVersion}");
         _settingsStore = new SettingsStore(paths);
         _settings = _settingsStore.Load();
-        Username = _settings.Username ?? "";
+
+        foreach (var account in _settings.Accounts ?? new List<string>())
+        {
+            if(!string.IsNullOrWhiteSpace(account) && !Accounts.Contains(account, StringComparer.OrdinalIgnoreCase))
+                Accounts.Add(account);
+
+        }
+
+        Username = string.IsNullOrWhiteSpace(_settings.Username) ? Accounts.FirstOrDefault() ?? "" : _settings.Username;
+
+        if (HasAccount && !Accounts.Contains(Username, StringComparer.OrdinalIgnoreCase))
+            Accounts.Add(Username);
+
+        SelectedAccount = Accounts.FirstOrDefault(a => string.Equals(a, Username, StringComparison.OrdinalIgnoreCase));
         DefaultJvmArgs = _settings.DefaultJvmArgs ?? "";
         DefaultGameArgs = _settings.DefaultGameArgs ?? "";
         DefaultEnvVars = _settings.DefaultEnvVars ?? "";
         NameInput = Username;
         IsSettingUp = !HasAccount;
+
 
         _store = new InstanceStore(paths);
         _content = new ContentStore(paths);
@@ -1835,6 +1953,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         IsLogsTab = true;
         IsEditOpen = false;
         IsSettingsOpen = false;
+        IsAccountsOpen = false;
         IsBusy = true;
         ProgressPercent = 0;
         _log.Clear();
@@ -1977,6 +2096,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         IsLogsTab = true;
         IsEditOpen = false;
         IsSettingsOpen = false;
+        IsAccountsOpen = false;
     }
 
     [RelayCommand]
@@ -1997,6 +2117,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         SelectedInstance = instance;
         IsLogsTab = false;
         IsSettingsOpen = false;
+        IsAccountsOpen = false;
         IsEditOpen = true;
     }
 
@@ -2078,7 +2199,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void DeleteSelected()
     {
-        if (IsSettingsOpen)
+        if (IsSettingsOpen || IsAccountsOpen)
             return;
 
         if (IsEditOpen)
@@ -2254,6 +2375,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         LogText = string.Empty;
         HasCrash = false;
         IsSettingsOpen = false;
+        IsAccountsOpen = false;
         IsLogsTab = true;
 
         await RunBusyAsync(async ct =>

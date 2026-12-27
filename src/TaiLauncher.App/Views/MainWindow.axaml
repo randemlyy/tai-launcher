@@ -295,9 +295,9 @@
                                     </StackPanel>
                                 </StackPanel>
                                 <Button Grid.Column="1"
-                                        Content="Change"
+                                        Content="Accounts"
                                         Classes="compact"
-                                        Command="{Binding ChangeNameCommand}"
+                                        Command="{Binding ToggleAccountsCommand}"
                                         VerticalAlignment="Center" />
                             </Grid>
                             <Button Content="Settings"
@@ -1334,9 +1334,6 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Grid>
-        </Grid>
-
                         <!-- Settings Panel -->
                 <Grid Grid.Row="2"
                       Background="{StaticResource BgCanvas}"
@@ -1386,6 +1383,73 @@
                                                  FontSize="12" />
                                         <TextBlock Text="One KEY=value per line." Classes="hint" />
                                     </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- Accounts Panel -->
+                <Grid Grid.Row="2"
+                      Background="{StaticResource BgCanvas}"
+                      IsVisible="{Binding IsAccountsOpen}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel MaxWidth="560"
+                                    Margin="24,18,24,24"
+                                    HorizontalAlignment="Stretch"
+                                    Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Accounts" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock Text="Choose the account to play with. Offline names only for now." Classes="hint" />
+                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Content="Done"
+                                        Command="{Binding ToggleAccountsCommand}"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="10">
+                                    <ListBox Classes="content"
+                                             ItemsSource="{Binding Accounts}"
+                                             SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Padding="0">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                    <TextBlock Text="{Binding}"
+                                                               FontSize="13"
+                                                               FontWeight="Medium"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="Offline"
+                                                               FontSize="11"
+                                                               Foreground="{StaticResource TextMuted}"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBox Text="{Binding NewAccountName, Mode=TwoWay}"
+                                                 PlaceholderText="Player name" />
+                                        <Button Grid.Column="1"
+                                                Content="Add account"
+                                                Command="{Binding AddAccountCommand}"
+                                                IsEnabled="{Binding IsNewAccountNameValid}" />
+                                    </Grid>
+                                    <TextBlock Text="3-16 letters, numbers, or underscores. New accounts become active right away."
+                                               Classes="hint" />
+
+                                    <Button Content="Remove selected"
+                                            Classes="danger"
+                                            HorizontalAlignment="Left"
+                                            Command="{Binding RemoveAccountCommand}"
+                                            IsEnabled="{Binding CanRemoveAccount}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
