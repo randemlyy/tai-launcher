@@ -18,7 +18,10 @@ public sealed class LogUploader : IDisposable
 
     public async Task<string> UploadAsync(string content, CancellationToken ct = default)
     {
-        using var response = await _http.PostAsJsonAsync(Endpoint, new { content, source = "TaiLauncher" }, ct);
+        using var response = await HttpRetry.SendAsync(_http, () => new HttpRequestMessage(HttpMethod.Post, Endpoint)
+        {
+            Content = JsonContent.Create(new { content, source = "TaiLauncher" }),
+        }, ct);
         var result = await response.Content.ReadFromJsonAsync<UploadResponse>(ct);
 
         if (result is null)

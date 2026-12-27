@@ -43,7 +43,7 @@ public sealed class ModrinthClient : IDisposable
         if (facets.Count > 0)
             url += $"&facets={Uri.EscapeDataString($"[{string.Join(",", facets)}]")}";
 
-        return await _http.GetFromJsonAsync<ModrinthSearchResponse>(url, ct) ?? new();
+        return await HttpRetry.GetJsonAsync<ModrinthSearchResponse>(_http, url, ct) ?? new();
     }
 
     public async Task<IReadOnlyList<ModrinthCategory>> GetCategoriesAsync(CancellationToken ct = default)
@@ -51,7 +51,7 @@ public sealed class ModrinthClient : IDisposable
         if (_categories is not null)
             return _categories;
 
-        _categories = await _http.GetFromJsonAsync<List<ModrinthCategory>>($"{BaseUrl}/tag/category", ct) ?? [];
+        _categories = await HttpRetry.GetJsonAsync<List<ModrinthCategory>>(_http, $"{BaseUrl}/tag/category", ct) ?? [];
         return _categories;
     }
 
@@ -70,11 +70,11 @@ public sealed class ModrinthClient : IDisposable
         if (query.Count > 0)
             url += "?" + string.Join("&", query);
 
-        return await _http.GetFromJsonAsync<List<ModrinthVersion>>(url, ct) ?? [];
+        return await HttpRetry.GetJsonAsync<List<ModrinthVersion>>(_http, url, ct) ?? [];
     }
 
     public async Task<ModrinthVersion?> GetVersionAsync(string id, CancellationToken ct = default) =>
-        await _http.GetFromJsonAsync<ModrinthVersion>($"{BaseUrl}/version/{Uri.EscapeDataString(id)}", ct);
+        await HttpRetry.GetJsonAsync<ModrinthVersion>(_http, $"{BaseUrl}/version/{Uri.EscapeDataString(id)}", ct);
 
     public async Task<IReadOnlyList<ModrinthVersion>> ResolveAsync(ModrinthVersion version, string? loader, string? gameVersion, CancellationToken ct = default)
     {
@@ -89,63 +89,9 @@ public sealed class ModrinthClient : IDisposable
     {
         var file = version.PrimaryFile ?? throw new InvalidOperationException($"no file for {version.Name}");
 
-        Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, file.Filename);
-        var temp = path + ".part";
-
-        try
-        {
-            using (var response = await _http.GetAsync(file.Url, HttpCompletionOption.ResponseHeadersRead, ct))
-            {
-                response.EnsureSuccessStatusCode();
-
-                var total = response.Content.Headers.ContentLength ?? file.Size;
-                var buffer = new byte[81920];
-                var done = 0L;
-
-                await using var source = await response.Content.ReadAsStreamAsync(ct);
-                await using var target = File.Create(temp);
-
-                int read;
-
-                while ((read = await source.ReadAsync(buffer, ct)) > 0)
-                {
-                    await target.WriteAsync(buffer.AsMemory(0, read), ct);
-                    done += read;
-                    progress?.Report(new FileProgress(done, total));
-                }
-            }
-
-            if (!string.IsNullOrEmpty(file.Hashes.Sha1))
-            {
-                var hash = await Sha1Async(temp, ct);
-
-                if (!string.Equals(hash, file.Hashes.Sha1, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"hash mismatch on {file.Filename}, redownload it");
-            }
-
-            File.Move(temp, path, overwrite: true);
-            return path;
-        }
-        catch
-        {
-            TryDelete(temp);
-            throw;
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
+        await HttpRetry.DownloadAsync(_http, file.Url, path, file.Filename, file.Hashes.Sha1, file.Size, progress, ct);
+        return path;
     }
 
     public async Task<IReadOnlyDictionary<string, ModrinthVersion>> CheckUpdatesAsync(IEnumerable<string> sha1, string? loader, string? gameVersion ,CancellationToken ct = default)
@@ -167,9 +113,11 @@ public sealed class ModrinthClient : IDisposable
         if (!string.IsNullOrWhiteSpace(gameVersion))
             body["game_versions"] = new[] { gameVersion };
 
-        using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files/update", body, ct);
+        using var response = await HttpRetry.SendAsync(_http, () => new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/version_files/update")
+        {
+            Content = JsonContent.Create(body)
+        }, ct);
         response.EnsureSuccessStatusCode();
-
         return await response.Content.ReadFromJsonAsync<Dictionary<string, ModrinthVersion>>(ct)
             ?? new Dictionary<string, ModrinthVersion>();
     }
@@ -181,7 +129,10 @@ public sealed class ModrinthClient : IDisposable
         if (unique.Count == 0)
             return new Dictionary<string, ModrinthVersion>();
 
-        using var response = await _http.PostAsJsonAsync($"{BaseUrl}/version_files", new { hashes = unique, algorithm = "sha1"}, ct);
+        using var response = await HttpRetry.SendAsync(_http, () => new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/version_files")
+        {
+            Content = JsonContent.Create(new { hashes = unique, algorithm = "sha1" }),
+        }, ct);
 
         response.EnsureSuccessStatusCode();
 
@@ -202,8 +153,7 @@ public sealed class ModrinthClient : IDisposable
         foreach (var chunk in wanted.Chunk(100))
         {
             var url = $"{BaseUrl}/projects?ids={Uri.EscapeDataString(JsonSerializer.Serialize(chunk))}";
-            var found = await _http.GetFromJsonAsync<List<ModrinthProject>>(url, ct) ?? [];
-
+            var found = await HttpRetry.GetJsonAsync<List<ModrinthProject>>(_http, url, ct) ?? [];
             foreach (var project in found)
                 projects[project.Id] = project;
         }

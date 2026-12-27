@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace TaiLauncher.Core;
@@ -280,19 +279,7 @@ public sealed class ModpackImporter
             var upToDate = File.Exists(dest) && !string.IsNullOrEmpty(expectedSha1) && string.Equals(await ModrinthClient.Sha1Async(dest, ct), expectedSha1, StringComparison.OrdinalIgnoreCase);
 
             if (!upToDate)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-
-                var bytes = await Http.GetByteArrayAsync(file.Downloads[0], ct);
-
-                if (file.Hashes.TryGetValue("sha1", out var sha)
-                    && !string.Equals(Sha1(bytes), sha, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException($"Hash mismatch on {file.Path}; please re-download the pack.");
-                }
-
-                await File.WriteAllBytesAsync(dest, bytes, ct);
-            }
+                await HttpRetry.DownloadAsync(Http, file.Downloads[0], dest, file.Path, expectedSha1, file.FileSize, null, ct);
 
             done++;
             progress?.Invoke(done, files.Count);
@@ -352,6 +339,4 @@ public sealed class ModpackImporter
 
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
-
-    private static string Sha1(byte[] bytes) => Convert.ToHexString(SHA1.HashData(bytes)).ToLowerInvariant();
 }
