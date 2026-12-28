@@ -43,10 +43,12 @@ public sealed class InstanceStore
     }
 
     
-    public void Save(Instance instance)
+    public void Save(Instance instance) => SaveIn(_paths.InstanceDir(instance.Id), instance);
+
+    internal void SaveIn(string directory, Instance instance)
     {
-        Directory.CreateDirectory(_paths.InstanceDir(instance.Id));
-        JsonFile.Write(Path.Combine(_paths.InstanceDir(instance.Id), "instance.json"), instance);
+        Directory.CreateDirectory(directory);
+        JsonFile.Write(Path.Combine(directory, "instance.json"), instance);
     }
 
     public Instance Clone(Instance source, bool includeFiles, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -64,46 +66,49 @@ public sealed class InstanceStore
             EnvVars = source.EnvVars,
         };
 
-        if (!string.IsNullOrWhiteSpace(source.IconPath) && File.Exists(source.IconPath))
-        {
-            var destDir = _paths.InstanceDir(copy.Id);
-            Directory.CreateDirectory(destDir);
-            var iconDest = Path.Combine(destDir, "icon" + Path.GetExtension(source.IconPath).ToLowerInvariant());
-            File.Copy(source.IconPath, iconDest, overwrite: true);
-            copy.IconPath = iconDest;
-        }
-
-        Save(copy);
-
-        var from = _paths.InstanceGame(source.Id);
-        if (!includeFiles || !Directory.Exists(from))
-            return copy;
+        var staging = Atomic.CreateStaging(_paths);
+        var finalDir = _paths.InstanceDir(copy.Id);
 
         try
         {
-            var files = Directory.GetFiles(from, "*", System.IO.SearchOption.AllDirectories);
-            var total = files.Sum(file => new FileInfo(file).Length);
-            var done = 0L;
-
-            foreach (var file in files)
+            if (!string.IsNullOrWhiteSpace(source.IconPath) && File.Exists(source.IconPath))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var target = Path.Combine(_paths.InstanceGame(copy.Id), Path.GetRelativePath(from, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target, overwrite: true);
-
-                done += new FileInfo(file).Length;
-                progress?.Report(new FileProgress(done, total));
+                var iconName = "icon" + Path.GetExtension(source.IconPath).ToLowerInvariant();
+                File.Copy(source.IconPath, Path.Combine(staging, iconName), overwrite: true);
+                copy.IconPath = Path.Combine(finalDir, iconName);
             }
+
+            SaveIn(staging, copy);
+
+            var from = _paths.InstanceGame(source.Id);
+            if (includeFiles && Directory.Exists(from))
+            {
+                var files = Directory.GetFiles(from, "*", System.IO.SearchOption.AllDirectories);
+                var total = files.Sum(file => new FileInfo(file).Length);
+                var done = 0L;
+                var game = Path.Combine(staging, "game");
+
+                foreach (var file in files)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    var target = Path.Combine(game, Path.GetRelativePath(from, file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target, overwrite: true);
+
+                    done += new FileInfo(file).Length;
+                    progress?.Report(new FileProgress(done, total));
+                }
+            }
+
+            Atomic.CommitDirectory(staging, finalDir);
+            return copy;
         }
         catch
         {
-            Directory.Delete(_paths.InstanceDir(copy.Id), recursive: true);
+            Atomic.DeleteDirectory(staging);
             throw;
         }
-
-        return copy;
     }
 
     public void Delete(Instance instance)

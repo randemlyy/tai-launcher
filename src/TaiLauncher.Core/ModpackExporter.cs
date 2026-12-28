@@ -96,27 +96,39 @@ public sealed class ModpackExporter
         if (!string.IsNullOrEmpty(zipDir))
             Directory.CreateDirectory(zipDir);
 
-        await using (var zip = ZipFile.Open(destination, ZipArchiveMode.Create))
+        var temp = destination + "." + Guid.NewGuid().ToString("n")[..8] + ".tmp";
+
+        try
         {
-            var indexEntry = zip.CreateEntry("modrinth.index.json", CompressionLevel.Optimal);
-
-            await using (var stream = indexEntry.Open())
+            await using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
             {
-                var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(index, Json));
-                await stream.WriteAsync(bytes, ct);
+                var indexEntry = zip.CreateEntry("modrinth.index.json", CompressionLevel.Optimal);
+
+                await using (var stream = indexEntry.Open())
+                {
+                    var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(index, Json));
+                    await stream.WriteAsync(bytes, ct);
+                }
+
+                foreach (var path in overrides)
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
+                    var entry = zip.CreateEntry("overrides/" + rel, CompressionLevel.Optimal);
+
+                    await using var input = File.OpenRead(path);
+                    await using var output = entry.Open();
+                    await input.CopyToAsync(output, ct);
+                }
             }
 
-            foreach (var path in overrides)
-            {
-                ct.ThrowIfCancellationRequested();
-
-                var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
-                var entry = zip.CreateEntry("overrides/" + rel, CompressionLevel.Optimal);
-
-                await using var input = File.OpenRead(path);
-                await using var output = entry.Open();
-                await input.CopyToAsync(output, ct);
-            }
+            File.Move(temp, destination, overwrite: true);
+        }
+        catch
+        {
+            Atomic.DeleteFile(temp);
+            throw;
         }
 
         return files.Count;

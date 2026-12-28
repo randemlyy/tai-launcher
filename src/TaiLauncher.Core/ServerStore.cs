@@ -90,11 +90,7 @@ public sealed class ServerStore
 
     private void Save(string instanceId, List<ServerInfo> servers)
     {
-        var path = _paths.InstanceServers(instanceId);
-        var temp = path + ".tmp";
-
         Directory.CreateDirectory(_paths.InstanceDir(instanceId));
-        JsonFile.Write(temp, servers);
-        File.Move(temp, path, overwrite: true);
+        JsonFile.Write(_paths.InstanceServers(instanceId), servers);
     }
 }

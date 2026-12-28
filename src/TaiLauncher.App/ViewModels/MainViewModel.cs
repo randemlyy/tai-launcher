@@ -1950,6 +1950,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         var instance = SelectedInstance;
+        using var instanceLock = InstanceLock.TryAcquire(_paths.InstanceLockFile(instance.Id));
+
+        if (instanceLock is null)
+        {
+            Status = $"{instance.Name} is already running. Stop it first.";
+            return;
+        }
+
         IsLogsTab = true;
         IsEditOpen = false;
         IsSettingsOpen = false;
@@ -2003,6 +2011,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 envVars,
                 _cts.Token
             );
+
+            instanceLock.Track(session.ProcessId);
 
             session.Log += line => Dispatcher.UIThread.Post(() =>
             {

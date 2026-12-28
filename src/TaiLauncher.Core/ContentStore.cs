@@ -50,6 +50,17 @@ public sealed class ContentStore
             return;
 
         Directory.CreateDirectory(dir);
-        File.Copy(sourcePath, dest, overwrite: true);
+        var temp = dest + "." + Guid.NewGuid().ToString("n")[..8] + ".tmp";
+
+        try
+        {
+            File.Copy(sourcePath, temp, overwrite: true);
+            File.Move(temp, dest, overwrite: true);
+        }
+        catch
+        {
+            Atomic.DeleteFile(temp);
+            throw;
+        }
     }
 }

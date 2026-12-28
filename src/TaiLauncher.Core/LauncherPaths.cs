@@ -36,4 +36,6 @@ public sealed class LauncherPaths
     public string InstanceScreenshots(string id) => Path.Combine(InstanceGame(id), "screenshots");
 
     public string InstanceModpack(string id) => Path.Combine(InstanceDir(id), "modpack.json");
+
+    public string InstanceLockFile(string id) => Path.Combine(InstanceDir(id), "launch.lock");
 }

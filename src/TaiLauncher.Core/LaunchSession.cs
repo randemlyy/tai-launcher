@@ -11,8 +11,9 @@ public sealed class LaunchSession : IDisposable
         _process = process;
         Version = version;
     }
-
     public string Version { get; }
+
+    public int ProcessId => _process.Id;
 
     public event Action<string>? Log;
 
@@ -31,7 +32,6 @@ public sealed class LaunchSession : IDisposable
         }
         catch
         {
-            // the game may have exited between the check and the kill
         }
     }
 

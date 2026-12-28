@@ -32,16 +32,14 @@ public sealed class ModpackImporter
 
         var temp = Path.Combine(Path.GetTempPath(), "tai-pack-" + Guid.NewGuid().ToString("n")[..8]);
         Directory.CreateDirectory(temp);
-
-        Instance? instance = null;
+        var staging = Atomic.CreateStaging(_paths);
 
         try
         {
             var index = ReadIndex(file, temp);
-
             var deps = index.Dependencies ?? [];
 
-            instance = new Instance
+            var instance = new Instance
             {
                 Name = string.IsNullOrWhiteSpace(index.Name) ? Path.GetFileNameWithoutExtension(file) : index.Name,
                 Version = deps.GetValueOrDefault("minecraft") ?? "1.21.4",
@@ -49,9 +47,14 @@ public sealed class ModpackImporter
                 LoaderVersion = LoaderVersionOf(deps),
             };
 
-            _store.Save(instance);
+            var game = Path.Combine(staging, "game");
 
-            JsonFile.Write(_paths.InstanceModpack(instance.Id), new ModpackManifest
+            await DownloadAsync(index.Files ?? [], game, (done, total) => Progress?.Invoke(done, total), ct);
+            CopyOverrides(temp, game);
+
+            _store.SaveIn(staging, instance);
+
+            JsonFile.Write(Path.Combine(staging, "modpack.json"), new ModpackManifest
             {
                 ProjectId = projectId,
                 VersionId = versionId ?? index.VersionId,
@@ -60,23 +63,19 @@ public sealed class ModpackImporter
                 Files = index.Files ?? [],
             });
 
-            var game = _paths.InstanceGame(instance.Id);
-            await DownloadAsync(index.Files ?? [], game, (done, total) => Progress?.Invoke(done, total), ct);
-            CopyOverrides(temp, game);
+            Atomic.CommitDirectory(staging, _paths.InstanceDir(instance.Id));
 
             Log?.Invoke($"imported {instance.Name} ({instance.Version}, {instance.Loader})");
             return instance;
         }
         catch
         {
-            if (instance is not null)
-                Directory.Delete(_paths.InstanceDir(instance.Id), true);
-
+            Atomic.DeleteDirectory(staging);
             throw;
         }
         finally
         {
-            Directory.Delete(temp, true);
+            Atomic.DeleteDirectory(temp);
         }
     }
 
@@ -150,7 +149,7 @@ public sealed class ModpackImporter
             LoaderVersion = loaderVersion,
         };
 
-        _store.Save(instance);
+        var staging = Atomic.CreateStaging(_paths);
 
         try
         {
@@ -159,7 +158,7 @@ public sealed class ModpackImporter
                 source = Path.Combine(root, "minecraft");
 
             if (Directory.Exists(source))
-                await CopyFolderAsync(source, _paths.InstanceGame(instance.Id), ct);
+                await CopyFolderAsync(source, Path.Combine(staging, "game"), ct);
 
             foreach (var iconName in new[] { "icon.png", "icon.jpg", "icon.jpeg" })
             {
@@ -167,19 +166,21 @@ public sealed class ModpackImporter
                 if (!File.Exists(icon))
                     continue;
 
-                var dest = Path.Combine(_paths.InstanceDir(instance.Id), "icon" + Path.GetExtension(icon).ToLowerInvariant());
-                File.Copy(icon, dest, true);
-                instance.IconPath = dest;
-                _store.Save(instance);
+                var fileName = "icon" + Path.GetExtension(icon).ToLowerInvariant();
+                File.Copy(icon, Path.Combine(staging, fileName), true);
+                instance.IconPath = Path.Combine(_paths.InstanceDir(instance.Id), fileName);
                 break;
             }
+
+            _store.SaveIn(staging, instance);
+            Atomic.CommitDirectory(staging, _paths.InstanceDir(instance.Id));
 
             Log?.Invoke($"imported {instance.Name} ({instance.Version}, {instance.Loader})");
             return instance;
         }
         catch
         {
-            Directory.Delete(_paths.InstanceDir(instance.Id), true);
+            Atomic.DeleteDirectory(staging);
             throw;
         }
     }

@@ -69,6 +69,7 @@ public sealed class ModpackUpdater
 
         var temp = Path.Combine(Path.GetTempPath(), "tai-update-" + Guid.NewGuid().ToString("n")[..8]);
         Directory.CreateDirectory(temp);
+        var work = Atomic.CreateStaging(_paths);
 
         try
         {
@@ -76,9 +77,13 @@ public sealed class ModpackUpdater
             var index = ModpackImporter.ReadIndex(packFile, Path.Combine(temp, "pack"));
             var deps = index.Dependencies ?? [];
             var files = index.Files ?? [];
-            var game = _paths.InstanceGame(instance.Id);
+            var staged = Path.Combine(work, "instance");
 
-            await ModpackImporter.DownloadAsync(files, game, (done, total) => Progress?.Invoke(done, total), ct);
+            CopyDirectory(_paths.InstanceDir(instance.Id), staged, ct);
+
+            var stagedGame = Path.Combine(staged, "game");
+
+            await ModpackImporter.DownloadAsync(files, stagedGame, (done, total) => Progress?.Invoke(done, total), ct);
 
             var newPaths = files
                 .Select(file => Normalize(file.Path))
@@ -93,15 +98,15 @@ public sealed class ModpackUpdater
                 if (path.Length == 0 || newPaths.Contains(path))
                     continue;
 
-                var target = ModpackImporter.ResolveSafePath(game, old.Path);
+                var target = ModpackImporter.ResolveSafePath(stagedGame, old.Path);
                 if (target is null || !File.Exists(target))
                     continue;
 
                 File.Delete(target);
-                PruneEmptyFolders(game, Path.GetDirectoryName(target));
+                PruneEmptyFolders(stagedGame, Path.GetDirectoryName(target));
             }
 
-            JsonFile.Write(_paths.InstanceModpack(instance.Id), new ModpackManifest
+            JsonFile.Write(Path.Combine(staged, "modpack.json"), new ModpackManifest
             {
                 ProjectId = projectId,
                 VersionId = newest.Id,
@@ -115,20 +120,33 @@ public sealed class ModpackUpdater
 
             instance.Loader = ModpackImporter.LoaderOf(deps);
             instance.LoaderVersion = ModpackImporter.LoaderVersionOf(deps);
-            _store.Save(instance);
+            _store.SaveIn(staged, instance);
+
+            Atomic.ReplaceDirectory(staged, _paths.InstanceDir(instance.Id), Path.Combine(work, "old"));
 
             Log?.Invoke($"updated {instance.Name} to {newest.VersionNumber}");
             return new(true, $"Updated {instance.Name} to {newest.VersionNumber}");
         }
         finally
         {
-            try
-            {
-                Directory.Delete(temp, true);
-            }
-            catch
-            {
-            }
+            Atomic.DeleteDirectory(work);
+            Atomic.DeleteDirectory(temp);
+        }    }
+
+    private static void CopyDirectory(string source, string dest, CancellationToken ct)
+    {
+        Directory.CreateDirectory(dest);
+
+        if (!Directory.Exists(source))
+            return;
+
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var target = Path.Combine(dest, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
         }
     }
 

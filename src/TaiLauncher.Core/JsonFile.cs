@@ -21,6 +21,19 @@ internal static class JsonFile
         }
     }
 
-    public static void Write<T>(string path, T value) =>
-        File.WriteAllText(path, JsonSerializer.Serialize(value, Options));
+    public static void Write<T>(string path, T value)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("n")[..8] + ".tmp";
+
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(value, Options));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            Atomic.DeleteFile(temp);
+            throw;
+        }
+    }
 }
