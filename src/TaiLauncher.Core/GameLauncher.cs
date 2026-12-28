@@ -106,11 +106,35 @@ public sealed class GameLauncher
         return versions.Select(v => (v.Name, v.Type ?? "unknown"));
     }
 
-    public async Task<IReadOnlyList<string>> GetReleaseVersionsAsync(CancellationToken cancellationToken = default)
+    public IReadOnlyList<string> GetCachedReleaseVersions()
     {
-        var versions = await _launcher.GetAllVersionsAsync(cancellationToken);
+        try
+        {
+            return JsonFile.TryRead<List<string>>(_paths.VersionCache)?.Where(v => !string.IsNullOrWhiteSpace(v)).ToList() ?? [];
 
-        return versions.Where(v => v.Type == "release").OrderByDescending(v => v.ReleaseTime).Select(v => v.Name).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> GetReleaseVersionsAsync(CancellationToken ct = default)
+    {
+        var versions = await _launcher.GetAllVersionsAsync(ct);
+        var releases = versions.Where(v => v.Type == "release").OrderByDescending(v => v.ReleaseTime).Select(v => v.Name).ToList();
+
+        if (releases.Count > 0)
+        {
+            try
+            {
+                JsonFile.Write(_paths.VersionCache, releases);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {}
+        }
+
+        return releases;
     }
 
     public async Task<string> PrepareAsync(Instance instance, CancellationToken cancellationToken = default)
@@ -250,7 +274,7 @@ public sealed class GameLauncher
             ScreenWidth = 1280,
             ScreenHeight = 720,
             GameLauncherName = "TaiLauncher",
-            GameLauncherVersion = "0.1.0",
+            GameLauncherVersion = "1.0.0",
         };
 
         if (!string.IsNullOrWhiteSpace(jvmArgs))

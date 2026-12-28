@@ -13,7 +13,7 @@ public sealed class LogUploader : IDisposable
     {
         _ownsHttp = http is null;
         _http = http ?? new HttpClient();
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("TaiLauncher/0.1.0 (github.com/randem/tai-launcher)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("TaiLauncher/1.0.0 (github.com/randemlyy/tai-launcher)");
     }
 
     public async Task<string> UploadAsync(string content, CancellationToken ct = default)

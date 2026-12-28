@@ -29,8 +29,14 @@ public sealed class RemoteImage : Image
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == UrlProperty)
+        if (change.Property == UrlProperty && VisualRoot is not null)
             _ = LoadAsync(change.GetNewValue<string?>());
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _ = LoadAsync(Url);
     }
 
     private async Task LoadAsync(string? url)

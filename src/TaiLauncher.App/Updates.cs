@@ -6,7 +6,7 @@ namespace TaiLauncher.App;
 
 public static class Updates
 {
-    private const string Repo = "https://github.com/randem/tai-launcher";
+    private const string Repo = "https://github.com/randemlyy/tai-launcher";
 
     public static async Task<string?> CheckAsync()
     {
@@ -20,6 +20,7 @@ public static class Updates
             return null;
 
         await mgr.DownloadUpdatesAsync(update);
+        mgr.WaitExitThenApplyUpdates(update.TargetFullRelease, silent: true, restart: false);
         return update.TargetFullRelease.Version.ToString();
     }
 }

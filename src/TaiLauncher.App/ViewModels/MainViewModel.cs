@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Net.NetworkInformation;
 
 using System.Text;
 using System.Text.RegularExpressions;
@@ -56,8 +57,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private LaunchSession? _session;
     private string? _runningInstanceId;
-
-    private static readonly bool UpdatesEnabled = false;
+    private bool _opened;
+    private static readonly bool UpdatesEnabled = true;
 
     public ObservableCollection<Instance> RailInstances { get; } = new();
 
@@ -1618,9 +1619,23 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 }
             });
         
-        _ = LoadVersionsAsync();
-        if (UpdatesEnabled)
-            _ = CheckUpdatesAsync();
+    }
+
+    public void OnOpened()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_opened)
+                return;
+
+            _opened = true;
+
+            _ = LoadVersionsAsync();
+            if (UpdatesEnabled)
+                _ = CheckUpdatesAsync();
+            if (!IsBrowse)
+                _ = LoadContentMetadataAsync();
+        }, DispatcherPriority.Background);
     }
     
     private static void OnUi(Action action)
@@ -1647,49 +1662,78 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async Task LoadVersionsAsync()
     {
+        var cached = _launcher.GetCachedReleaseVersions();
+
+        if (cached.Count > 0)
+            ApplyVersions(cached);
+
+        if (!NetworkInterface.GetIsNetworkAvailable())
+        {
+            Status = cached.Count > 0 ? "offline - using cached versions" : "offline - connect once to load versions";
+            return;
+        }
+
         try
         {
             var versions = await _launcher.GetReleaseVersionsAsync();
-
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                Versions.Clear();
-
-                foreach (var version in versions)
-                {
-                    Versions.Add(version);
-                    PackVersionFilters.Add(version);
-                }
-            });
+            await Dispatcher.UIThread.InvokeAsync(() => ApplyVersions(versions));
         }
         catch (Exception ex)
         {
-            AppendLog("Could not load the version list: " + ex.Message);
+            if (cached.Count > 0)
+            {
+                Status = "offline - using cached versions";
+                return;
+            }
+
+            Status = "offline - connect once to load versions";
+            AppendLog("could not load the version list: " + ex.Message);
+        }
+    }
+
+    private void ApplyVersions(IReadOnlyList<string> versions)
+    {
+        if (Versions.SequenceEqual(versions))
+            return;
+        Versions.Clear();
+        PackVersionFilters.Clear();
+        PackVersionFilters.Add("Any version");
+
+        foreach (var version in versions)
+        {
+            Versions.Add(version);
+            PackVersionFilters.Add(version);
         }
     }
 
     private void ScanJavaRuntimes()
     {
-        JavaPaths.Clear();
-
         var runtime = Path.Combine(_paths.Shared, "runtime");
-        if(!Directory.Exists(runtime))
+        if (!Directory.Exists(runtime))
             return;
 
-        try
+        _ = Task.Run(() =>
         {
-            var executable = OperatingSystem.IsWindows() ? "java.exe" : "java";
-            var paths = Directory.EnumerateFiles(runtime, executable, SearchOption.AllDirectories)
-                .Where(path => string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "bin", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var executable = OperatingSystem.IsWindows() ? "java.exe" : "java";
+                var paths = Directory.EnumerateFiles(runtime, executable, SearchOption.AllDirectories)
+                    .Where(path => string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "bin", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
 
-            foreach (var path in paths)
-                JavaPaths.Add(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            AppendLog("could not scan java runtimes: " + ex.Message);
-        }
+                Dispatcher.UIThread.Post(() =>
+                {
+                    JavaPaths.Clear();
+                    foreach (var path in paths)
+                        JavaPaths.Add(path);
+                });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Dispatcher.UIThread.Post(() => AppendLog("could not scan java runtimes: " + ex.Message));
+            }
+        });
     }
 
     partial void OnRamInputChanged(string value)
@@ -2409,7 +2453,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         HasFiles = ContentFiles.Count > 0;
 
-        if (!IsBrowse)
+        if (!IsBrowse && _opened)
             _ = LoadContentMetadataAsync();
     }
 
