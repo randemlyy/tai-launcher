@@ -44,6 +44,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private List<(string Name, string Type)> _versionCatalog = [];
 
     private Instance? _attached;
+    private string? _trackedInstanceId;
+    private string? _trackedVersion;
+    private string? _trackedLoader;
+    private string? _trackedLoaderVersion;
+    private bool _restorePointCapturedForEdit;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _updatesCts;
     private readonly Dictionary<ContentType, List<CategoryOption>> _categoryCache = new();
@@ -211,7 +216,20 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
     [NotifyPropertyChangedFor(nameof(SelectedRailItem))]
     [NotifyPropertyChangedFor(nameof(CanBeginAddServer))]
+    [NotifyPropertyChangedFor(nameof(HasRestorePoint))]
+    [NotifyPropertyChangedFor(nameof(RestorePointSummary))]
     public partial Instance? SelectedInstance { get; set; }
+
+    public bool HasRestorePoint => SelectedInstance is { } instance && _store.GetRestorePoint(instance.Id) is not null;
+
+    public string RestorePointSummary
+    {
+        get
+        {
+            var point = SelectedInstance is { } instance ? _store.GetRestorePoint(instance.Id) : null;
+            return point is null ? "" : $"Before {point.Version} / {point.Loader}";
+        }
+    }
 
     public ObservableCollection<WorldInfo> Worlds { get; } = new();
 
@@ -520,6 +538,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         if (!IsEditOpen)
         {
+            TrackSelectedInstanceSettings();
             IsLogsTab = false;
             IsSettingsOpen = false;
             IsAccountsOpen = false;
@@ -1838,6 +1857,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         RefreshVersionChoices();
 
+        TrackSelectedInstanceSettings();
+        OnPropertyChanged(nameof(HasRestorePoint));
+        OnPropertyChanged(nameof(RestorePointSummary));
+
         if (_attached is not null)
             _attached.PropertyChanged -= OnInstanceEdited;
         
@@ -2010,19 +2033,69 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private void OnInstanceEdited(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is Instance instance)
-            _store.Save(instance);
+        if (sender is not Instance instance)
+            return;
 
-        if (e.PropertyName is nameof(Instance.Version) or nameof(Instance.Loader))
+        var isVersionOrLoaderChange = e.PropertyName is nameof(Instance.Version) or nameof(Instance.Loader);
+        if (isVersionOrLoaderChange
+            && !_restorePointCapturedForEdit
+            && _trackedInstanceId == instance.Id
+            && _trackedVersion is not null
+            && _trackedLoader is not null)
         {
-            if (sender is Instance edited && edited.LoaderVersion is not null)
-                edited.LoaderVersion = null;
+            _store.SaveRestorePoint(instance.Id, _trackedVersion, _trackedLoader, _trackedLoaderVersion);
+            _restorePointCapturedForEdit = true;
+            OnPropertyChanged(nameof(HasRestorePoint));
+            OnPropertyChanged(nameof(RestorePointSummary));
+        }
+
+        if (isVersionOrLoaderChange)
+        {
+            if (instance.LoaderVersion is not null)
+                instance.LoaderVersion = null;
 
             OnPropertyChanged(nameof(SearchPlaceholder));
         }
 
+        _store.Save(instance);
+
+        if (isVersionOrLoaderChange)
+            TrackSelectedInstanceSettings();
+
         if (e.PropertyName is nameof(Instance.Name) or nameof(Instance.LastPlayed))
             RefreshRail();
+    }
+
+    private void TrackSelectedInstanceSettings()
+    {
+        _trackedInstanceId = SelectedInstance?.Id;
+        _trackedVersion = SelectedInstance?.Version;
+        _trackedLoader = SelectedInstance?.Loader;
+        _trackedLoaderVersion = SelectedInstance?.LoaderVersion;
+        _restorePointCapturedForEdit = false;
+    }
+
+    [RelayCommand]
+    private void RestorePreviousVersionAndLoader()
+    {
+        if (SelectedInstance is not { } instance || IsBusy || IsRunning)
+            return;
+
+        var restorePoint = _store.GetRestorePoint(instance.Id);
+        if (restorePoint is null)
+            return;
+
+        _store.SaveRestorePoint(instance.Id, instance.Version, instance.Loader, instance.LoaderVersion);
+        _restorePointCapturedForEdit = true;
+
+        instance.Loader = restorePoint.Loader;
+        instance.Version = restorePoint.Version;
+        instance.LoaderVersion = restorePoint.LoaderVersion;
+        TrackSelectedInstanceSettings();
+        _restorePointCapturedForEdit = true;
+        OnPropertyChanged(nameof(HasRestorePoint));
+        OnPropertyChanged(nameof(RestorePointSummary));
+        Status = $"Restored {instance.Version} / {instance.Loader}";
     }
 
     private StreamWriter? OpenLogFile()
@@ -2057,7 +2130,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async Task LaunchInstanceAsync(string? gameArgs = null)
     {
-        if (SelectedInstance is null || IsBusy || IsRunning)
+        if (SelectedInstance is not { } instance || IsBusy || IsRunning)
             return;
         
         if (!Regex.IsMatch(Username, "^[A-Za-z0-9_]{3,16}$"))
@@ -2066,16 +2139,46 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var rawJavaPath = SelectedInstance.JavaPath?.Trim();
+        if (GameLauncher.GetPreflightIssue(instance) is { } profileIssue)
+        {
+            OpenInstanceSettings(profileIssue);
+            return;
+        }
+
+        var rawJavaPath = instance.JavaPath?.Trim();
         var javaPath = GameLauncher.ResolveJava(rawJavaPath);
 
         if (!string.IsNullOrEmpty(rawJavaPath) && javaPath is null)
         {
-            Status = "That Java path doesn't exist.";
+            OpenInstanceSettings("The selected Java runtime is missing. Choose a valid runtime or clear the field to use the bundled runtime.");
             return;
         }
 
-        var instance = SelectedInstance;
+        if (javaPath is not null && GameLauncher.RequiredJavaMajor(instance.Version) is { } requiredJava)
+        {
+            int? javaMajor;
+            try
+            {
+                javaMajor = await GameLauncher.ReadJavaMajorAsync(javaPath);
+            }
+            catch
+            {
+                javaMajor = null;
+            }
+
+            if (javaMajor is null)
+            {
+                OpenInstanceSettings("Could not read the selected Java runtime. Choose a valid Java executable or clear the field to use the bundled runtime.");
+                return;
+            }
+
+            if (javaMajor < requiredJava)
+            {
+                OpenInstanceSettings($"Java {javaMajor} is too old for Minecraft {instance.Version}. Choose Java {requiredJava} or newer, or clear the field to use the bundled runtime.");
+                return;
+            }
+        }
+
         using var instanceLock = InstanceLock.TryAcquire(_paths.InstanceLockFile(instance.Id));
 
         if (instanceLock is null)
@@ -2162,6 +2265,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             Status = "Cancelled";
             return;
         }
+        catch (InvalidOperationException ex)
+        {
+            session?.Dispose();
+            AppendLog(ex.Message);
+            HasCrash = false;
+            OpenInstanceSettings(ex.Message);
+            return;
+        }
         catch (Exception ex)
         {
             session?.Dispose();
@@ -2204,6 +2315,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             if (SelectedInstance?.Id == instance.Id)
                 RefreshWorlds();
         }
+    }
+
+    private void OpenInstanceSettings(string message)
+    {
+        Status = message;
+        IsLogsTab = false;
+        IsSettingsOpen = false;
+        IsAccountsOpen = false;
+        IsEditOpen = true;
     }
 
     [RelayCommand]
@@ -2505,12 +2625,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }, _ => $"Could not export {instance.Name}");
     }
 
-    public async Task ImportPack(string? path)
+    public async Task ImportInstanceOrPack(string? path)
     {
         if (path is null || IsBusy)
             return;
 
-        Status = "Reading pack...";
+        Status = "Reading instance or pack...";
         _log.Clear();
         LogText = string.Empty;
         HasCrash = false;
@@ -2525,7 +2645,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             RefreshRail();
             SelectedInstance = instance;
             Status = $"Imported {instance.Name}";
-        }, ex => ex is InvalidOperationException ? ex.Message : "Could not import that pack");
+        }, ex => ex is InvalidOperationException ? ex.Message : "Could not import that instance or pack");
     }
 
     private void RefreshContent()

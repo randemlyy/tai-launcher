@@ -37,5 +37,7 @@ public sealed class LauncherPaths
 
     public string InstanceModpack(string id) => Path.Combine(InstanceDir(id), "modpack.json");
 
+    public string InstanceRestorePoint(string id) => Path.Combine(InstanceDir(id), "restore-point.json");
+
     public string InstanceLockFile(string id) => Path.Combine(InstanceDir(id), "launch.lock");
 }

@@ -7,6 +7,8 @@ using CmlLib.Core.Installer.Forge;
 using CmlLib.Core.Installer.Forge.Versions;
 using CmlLib.Core.Installer.NeoForge;
 using CmlLib.Core.Installers;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace TaiLauncher.Core;
 
@@ -69,6 +71,82 @@ public sealed class GameLauncher
 		
 		return File.Exists(path) ? path : null;
 	}
+
+    public static int? RequiredJavaMajor(string minecraftVersion)
+    {
+        var yearRelease = Regex.Match(minecraftVersion, @"^(?<year>2\d)\.(?<drop>\d+)");
+        if (yearRelease.Success
+            && int.TryParse(yearRelease.Groups["year"].Value, out var year)
+            && year >= 26)
+        {
+            return 25;
+        }
+
+        var match = Regex.Match(minecraftVersion, @"^1\.(?<minor>\d+)(?:\.(?<patch>\d+))?");
+        if (!match.Success || !int.TryParse(match.Groups["minor"].Value, out var minor))
+            return null;
+
+        var patch = int.TryParse(match.Groups["patch"].Value, out var parsedPatch) ? parsedPatch : 0;
+        return minor switch
+        {
+            >= 21 => 21,
+            20 when patch >= 5 => 21,
+            >= 18 => 17,
+            17 => 16,
+            _ => 8,
+        };
+    }
+
+    public static string? GetPreflightIssue(Instance instance)
+    {
+        if (string.IsNullOrWhiteSpace(instance.Version))
+            return "Choose a Minecraft version in instance settings.";
+
+        if (instance.Loader is not ("Vanilla" or "Fabric" or "Quilt" or "Forge" or "NeoForge"))
+            return "Choose a supported loader in instance settings.";
+
+        if (instance.Loader == "NeoForge" && !AtLeast(instance.Version, 1, 20, 2))
+            return "NeoForge requires Minecraft 1.20.2 or newer. Choose Forge or a newer Minecraft version.";
+
+        return null;
+    }
+
+    public static async Task<int?> ReadJavaMajorAsync(string javaPath, CancellationToken ct = default)
+    {
+        var resolvedPath = ResolveJava(javaPath);
+        if (resolvedPath is null)
+            return null;
+
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = resolvedPath,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            },
+        };
+        process.StartInfo.ArgumentList.Add("-version");
+
+        if (!process.Start())
+            return null;
+
+        var stdout = process.StandardOutput.ReadToEndAsync(ct);
+        var stderr = process.StandardError.ReadToEndAsync(ct);
+        await process.WaitForExitAsync(ct);
+        var output = (await stdout) + (await stderr);
+
+        var match = Regex.Match(output, "version\\s+\"(?<version>[^\"]+)\"", RegexOptions.IgnoreCase);
+        if (!match.Success)
+            return null;
+
+        var version = match.Groups["version"].Value;
+        var parts = version.Split('.');
+        var majorPart = parts.Length > 1 && parts[0] == "1" ? parts[1] : parts[0];
+        return int.TryParse(majorPart, out var major) ? major : null;
+    }
 
 	private ForgeInstallOptions ForgeOptions(CancellationToken ct) => new()
 	{

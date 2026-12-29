@@ -45,6 +45,16 @@ public sealed class InstanceStore
     
     public void Save(Instance instance) => SaveIn(_paths.InstanceDir(instance.Id), instance);
 
+    public InstanceRestorePoint? GetRestorePoint(string instanceId) =>
+        JsonFile.TryRead<InstanceRestorePoint>(_paths.InstanceRestorePoint(instanceId));
+
+    public void SaveRestorePoint(string instanceId, string version, string loader, string? loaderVersion) =>
+        JsonFile.Write(_paths.InstanceRestorePoint(instanceId), new InstanceRestorePoint(
+            version,
+            loader,
+            loaderVersion,
+            DateTime.UtcNow));
+
     internal void SaveIn(string directory, Instance instance)
     {
         Directory.CreateDirectory(directory);

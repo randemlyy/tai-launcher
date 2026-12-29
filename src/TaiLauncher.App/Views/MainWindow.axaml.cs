@@ -243,7 +243,7 @@ public partial class MainWindow : Window
         await shell.Vm.ExportPack(path);
     }
 
-    private async void ImportPack_Click(object? sender, RoutedEventArgs e)
+    private async void ImportInstanceOrPack_Click(object? sender, RoutedEventArgs e)
     {
         var top = TopLevel.GetTopLevel(this);
         if (top is null)
@@ -251,11 +251,11 @@ public partial class MainWindow : Window
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import modpack",
+            Title = "Import instance or modpack",
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Modrinth, Prism, and MultiMC packs")
+                new FilePickerFileType("Modrinth pack or Prism/MultiMC instance")
                 {
                     Patterns = ["*.mrpack", "instance.cfg", "mmc-pack.json"],
                 },
@@ -266,7 +266,7 @@ public partial class MainWindow : Window
             return;
 
         if (Shell is { } shell)
-            await shell.Vm.ImportPack(files[0].TryGetLocalPath());
+            await shell.Vm.ImportInstanceOrPack(files[0].TryGetLocalPath());
     }
 
     private void Content_DragOver(object? sender, DragEventArgs e) =>
