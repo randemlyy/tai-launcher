@@ -7,4 +7,7 @@ public sealed class LauncherSettings
     public string? DefaultJvmArgs { get; set; }
     public string? DefaultGameArgs { get; set; }
     public string? DefaultEnvVars { get; set; }
+    public string? DefaultInstanceVersion { get; set; }
+    public string? DefaultInstanceLoader { get; set; }
+    public int? DefaultInstanceRamMb { get; set; }
 }

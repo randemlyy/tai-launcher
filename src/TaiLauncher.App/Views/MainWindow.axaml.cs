@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -24,25 +25,76 @@ public partial class MainWindow : Window
         DragDrop.AddDropHandler(ContentPanel, Content_Drop);
 
         Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty)
+                UpdateWindowStateVisuals();
+        };
+        UpdateWindowStateVisuals();
+
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
     }
 
+    private ShellViewModel? Shell => DataContext as ShellViewModel;
+
+    private void UpdateWindowStateVisuals()
+    {
+        if (MaximizeIcon is null || RestoreIcon is null)
+            return;
+
+        var maximized = WindowState == WindowState.Maximized;
+        MaximizeIcon.IsVisible = !maximized;
+        RestoreIcon.IsVisible = maximized;
+    }
+
+    private void ToggleMaximize()
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            e.Handled = true;
+            return;
+        }
+
+        BeginMoveDrag(e);
+    }
+
+    private void Minimize_Click(object? sender, RoutedEventArgs e) =>
+        WindowState = WindowState.Minimized;
+
+    private void Maximize_Click(object? sender, RoutedEventArgs e) =>
+        ToggleMaximize();
+
+    private void Close_Click(object? sender, RoutedEventArgs e) =>
+        Close();
+
     private void Window_Opened(object? sender, EventArgs e)
     {
-        if (DataContext is MainViewModel viewModel)
-            viewModel.OnOpened();
+        if (Shell is { } shell)
+            shell.Vm.OnOpened();
     }
 
     private async void AddFiles_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel)
+        if (Shell is not { } shell)
             return;
 
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null)
             return;
 
-        var type = viewModel.SelectedType;
+        var vm = shell.Vm;
+        var type = vm.SelectedType;
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -56,7 +108,7 @@ public partial class MainWindow : Window
             ],
         });
 
-        viewModel.ImportFiles(files.Select(file => file.TryGetLocalPath()));
+        vm.ImportFiles(files.Select(file => file.TryGetLocalPath()));
     }
 
     private void SearchBox_KeyDown(object? sender, KeyEventArgs e)
@@ -64,8 +116,8 @@ public partial class MainWindow : Window
         if (e.Key != Key.Enter)
             return;
 
-        if (DataContext is MainViewModel viewModel)
-            viewModel.SearchCommand.Execute(null);
+        if (Shell is { } shell)
+            shell.Vm.SearchCommand.Execute(null);
 
         e.Handled = true;
     }
@@ -75,54 +127,60 @@ public partial class MainWindow : Window
         if (e.Key != Key.Enter)
             return;
 
-        if (DataContext is MainViewModel viewModel)
-            viewModel.SearchPacksCommand.Execute(null);
+        if (Shell is { } shell)
+            shell.Vm.SearchPacksCommand.Execute(null);
 
         e.Handled = true;
     }
 
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel)
+        if (Shell is not { } shell)
             return;
+
+        var vm = shell.Vm;
 
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            InstanceSearchBox.Focus();
-            InstanceSearchBox.SelectAll();
+            if (InstanceSearchBox.IsEffectivelyVisible)
+            {
+                InstanceSearchBox.Focus();
+                InstanceSearchBox.SelectAll();
+            }
+
             e.Handled = true;
             return;
         }
 
         if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            viewModel.PlayCommand.Execute(null);
+            vm.PlayCommand.Execute(null);
             e.Handled = true;
             return;
         }
 
         if (e.Key == Key.Delete && e.Source is not TextBox)
         {
-            viewModel.DeleteSelectedCommand.Execute(null);
+            vm.DeleteSelectedCommand.Execute(null);
             e.Handled = true;
             return;
         }
 
         if (e.Key == Key.Escape)
         {
-            if (InstanceSearchBox.IsFocused && !string.IsNullOrEmpty(viewModel.InstanceSearch))
+            if (InstanceSearchBox.IsFocused && !string.IsNullOrEmpty(vm.InstanceSearch))
                 return;
 
-            if (viewModel.IsSettingUp && viewModel.HasAccount)
-                viewModel.CancelSetupCommand.Execute(null);
-            else if (viewModel.IsAccountsOpen)
-                viewModel.ToggleAccountsCommand.Execute(null);
-            else if (viewModel.IsSettingsOpen)
-                viewModel.ToggleSettingsCommand.Execute(null);
-            else if (viewModel.IsEditOpen)
-                viewModel.ToggleEditCommand.Execute(null);
-            else if (viewModel.IsAddingServer)
-                viewModel.CancelAddServerCommand.Execute(null);
+            if (vm.IsSettingUp && vm.HasAccount)
+                vm.CancelSetupCommand.Execute(null);
+            else if (vm.IsAccountsOpen)
+                vm.ToggleAccountsCommand.Execute(null);
+            else if (vm.IsSettingsOpen)
+                vm.ToggleSettingsCommand.Execute(null);
+            else if (vm.IsEditOpen)
+                vm.ToggleEditCommand.Execute(null);
+            else if (vm.IsAddingServer)
+                vm.CancelAddServerCommand.Execute(null);
             else
                 return;
 
@@ -134,10 +192,10 @@ public partial class MainWindow : Window
     {
         if (e.Key != Key.Escape)
             return;
-        
-        if (DataContext is MainViewModel viewModel && !string.IsNullOrEmpty(viewModel.InstanceSearch))
+
+        if (Shell is { } shell && !string.IsNullOrEmpty(shell.Vm.InstanceSearch))
         {
-            viewModel.InstanceSearch = "";
+            shell.Vm.InstanceSearch = "";
             e.Handled = true;
         }
     }
@@ -147,13 +205,13 @@ public partial class MainWindow : Window
         if (sender is ComboBox { IsDropDownOpen: true })
             return;
 
-        if (DataContext is MainViewModel viewModel)
-            viewModel.RestoreRamInput();
+        if (Shell is { } shell)
+            shell.Vm.RestoreRamInput();
     }
 
     private async void ExportPack_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel || viewModel.SelectedInstance is not { } instance)
+        if (Shell is not { } shell || shell.Vm.SelectedInstance is not { } instance)
             return;
 
         var top = TopLevel.GetTopLevel(this);
@@ -182,7 +240,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(path))
             return;
 
-        await viewModel.ExportPack(path);
+        await shell.Vm.ExportPack(path);
     }
 
     private async void ImportPack_Click(object? sender, RoutedEventArgs e)
@@ -190,7 +248,7 @@ public partial class MainWindow : Window
         var top = TopLevel.GetTopLevel(this);
         if (top is null)
             return;
-        
+
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Import modpack",
@@ -206,9 +264,9 @@ public partial class MainWindow : Window
 
         if (files.Count == 0)
             return;
-        
-        if (DataContext is MainViewModel vm)
-            await vm.ImportPack(files[0].TryGetLocalPath());
+
+        if (Shell is { } shell)
+            await shell.Vm.ImportPack(files[0].TryGetLocalPath());
     }
 
     private void Content_DragOver(object? sender, DragEventArgs e) =>
@@ -216,25 +274,25 @@ public partial class MainWindow : Window
 
     private void Content_Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel)
+        if (Shell is not { } shell)
             return;
 
         if (e.DataTransfer.TryGetFiles() is not { } files)
             return;
 
-        viewModel.ImportFiles(files.Select(file => file.TryGetLocalPath()));
+        shell.Vm.ImportFiles(files.Select(file => file.TryGetLocalPath()));
     }
 
     private async void CopyLog_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel)
+        if (Shell is not { } shell)
             return;
 
         try
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
             if (clipboard is not null)
-                await clipboard.SetTextAsync(viewModel.LogText);
+                await clipboard.SetTextAsync(shell.Vm.LogText);
         }
         catch
         {
@@ -243,10 +301,11 @@ public partial class MainWindow : Window
 
     private async void UploadLog_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel)
+        if (Shell is not { } shell)
             return;
 
-        var url = await viewModel.UploadLogAsync();
+        var vm = shell.Vm;
+        var url = await vm.UploadLogAsync();
         if (string.IsNullOrWhiteSpace(url))
             return;
 
@@ -254,18 +313,18 @@ public partial class MainWindow : Window
 
         if (clipboard is null)
         {
-            viewModel.Status = $"log uploaded: {url}";
+            vm.Status = $"log uploaded: {url}";
             return;
         }
 
         try
         {
             await clipboard.SetTextAsync(url);
-            viewModel.Status = "Log uploaded, link copied";
+            vm.Status = "Log uploaded, link copied";
         }
         catch
         {
-            viewModel.Status = $"Log uploaded: {url}";
+            vm.Status = $"Log uploaded: {url}";
         }
     }
 
@@ -273,9 +332,7 @@ public partial class MainWindow : Window
     {
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null)
-        {
             return;
-        }
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -292,36 +349,36 @@ public partial class MainWindow : Window
 
         if (files.Count == 0)
             return;
-        
-        if (DataContext is MainViewModel viewModel)
-            viewModel.SetIcon(files[0].TryGetLocalPath());
+
+        if (Shell is { } shell)
+            shell.Vm.SetIcon(files[0].TryGetLocalPath());
     }
 
     private async void RestoreWorld_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel viewModel)
+        if (Shell is not { } shell)
             return;
-        
+
+        var vm = shell.Vm;
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null)
             return;
-        
-        var startFolder = viewModel.GetBackupsFolder() is { } dir
+
+        var startFolder = vm.GetBackupsFolder() is { } dir
             ? await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(dir))
             : null;
-        
+
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "restore world backup",
+            Title = "Restore world backup",
             AllowMultiple = false,
             SuggestedStartLocation = startFolder,
-            FileTypeFilter = [new FilePickerFileType("World backups") { Patterns = ["*.zip"] }]
+            FileTypeFilter = [new FilePickerFileType("World backups") { Patterns = ["*.zip"] }],
         });
-
 
         if (files.Count == 0)
             return;
 
-        await viewModel.RestoreWorld(files[0].TryGetLocalPath());
+        await vm.RestoreWorld(files[0].TryGetLocalPath());
     }
 }

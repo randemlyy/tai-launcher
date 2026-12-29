@@ -100,10 +100,29 @@ public sealed class GameLauncher
     public event Action<string>? LogReceived;
     public event Action<DownloadProgress>? ProgressChanged;
 
-    public async Task<IEnumerable<(string Name, string Type)>> GetVersionsAsync()
+    public async Task<IReadOnlyList<(string Name, string Type)>> GetVersionsAsync(CancellationToken ct = default)
     {
-        var versions = await _launcher.GetAllVersionsAsync();
-        return versions.Select(v => (v.Name, v.Type ?? "unknown"));
+        var versions = (await _launcher.GetAllVersionsAsync(ct))
+            .OrderByDescending(version => version.ReleaseTime)
+            .Select(v => (Name: v.Name, Type: v.Type ?? "unknown"))
+            .ToList();
+
+        var releases = versions
+            .Where(version => version.Type == "release")
+            .Select(version => version.Name)
+            .ToList();
+
+        if (releases.Count > 0)
+        {
+            try
+            {
+                JsonFile.Write(_paths.VersionCache, releases);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {}
+        }
+
+        return versions;
     }
 
     public IReadOnlyList<string> GetCachedReleaseVersions()
@@ -121,20 +140,8 @@ public sealed class GameLauncher
 
     public async Task<IReadOnlyList<string>> GetReleaseVersionsAsync(CancellationToken ct = default)
     {
-        var versions = await _launcher.GetAllVersionsAsync(ct);
-        var releases = versions.Where(v => v.Type == "release").OrderByDescending(v => v.ReleaseTime).Select(v => v.Name).ToList();
-
-        if (releases.Count > 0)
-        {
-            try
-            {
-                JsonFile.Write(_paths.VersionCache, releases);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {}
-        }
-
-        return releases;
+        var versions = await GetVersionsAsync(ct);
+        return versions.Where(version => version.Type == "release").Select(version => version.Name).ToList();
     }
 
     public async Task<string> PrepareAsync(Instance instance, CancellationToken cancellationToken = default)

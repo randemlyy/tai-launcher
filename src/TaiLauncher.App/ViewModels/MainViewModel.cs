@@ -41,6 +41,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private int _packFetched;
     private bool _packCategoriesLoaded;
     private bool _loadingPackCategories;
+    private List<(string Name, string Type)> _versionCatalog = [];
 
     private Instance? _attached;
     private CancellationTokenSource? _cts;
@@ -108,6 +109,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public partial string RamInput { get; set; } = "4096";
 
     public string[] LoaderOptions { get; } = ["Vanilla", "Fabric", "Quilt", "Forge", "NeoForge"];
+
+    [ObservableProperty]
+    public partial bool IncludePrereleaseVersions { get; set; }
+
+    partial void OnIncludePrereleaseVersionsChanged(bool value) => RefreshVersionChoices();
     
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAccount))]
@@ -443,6 +449,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string DefaultEnvVars { get; set; } = "";
 
+    [ObservableProperty]
+    public partial string DefaultInstanceVersion { get; set; } = "1.21.4";
+
+    [ObservableProperty]
+    public partial string DefaultInstanceLoader { get; set; } = "Vanilla";
+
+    [ObservableProperty]
+    public partial string DefaultInstanceRamInput { get; set; } = "4096";
+
     partial void OnDefaultJvmArgsChanged(string value)
     {
         _settings.DefaultJvmArgs = value;
@@ -458,6 +473,31 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnDefaultEnvVarsChanged(string value)
     {
         _settings.DefaultEnvVars = value;
+        _settingsStore.Save(_settings);
+    }
+
+    partial void OnDefaultInstanceVersionChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        _settings.DefaultInstanceVersion = value;
+        _settingsStore.Save(_settings);
+        RefreshVersionChoices();
+    }
+
+    partial void OnDefaultInstanceLoaderChanged(string value)
+    {
+        _settings.DefaultInstanceLoader = value;
+        _settingsStore.Save(_settings);
+    }
+
+    partial void OnDefaultInstanceRamInputChanged(string value)
+    {
+        if (!int.TryParse(value, out var ramMb) || !RamOptions.Contains(value))
+            return;
+
+        _settings.DefaultInstanceRamMb = ramMb;
         _settingsStore.Save(_settings);
     }
 
@@ -1558,6 +1598,16 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         DefaultJvmArgs = _settings.DefaultJvmArgs ?? "";
         DefaultGameArgs = _settings.DefaultGameArgs ?? "";
         DefaultEnvVars = _settings.DefaultEnvVars ?? "";
+        DefaultInstanceVersion = string.IsNullOrWhiteSpace(_settings.DefaultInstanceVersion)
+            ? "1.21.4"
+            : _settings.DefaultInstanceVersion;
+        DefaultInstanceLoader = LoaderOptions.Contains(_settings.DefaultInstanceLoader, StringComparer.OrdinalIgnoreCase)
+            ? _settings.DefaultInstanceLoader!
+            : "Vanilla";
+        DefaultInstanceRamInput = _settings.DefaultInstanceRamMb is int defaultRamMb
+            && RamOptions.Contains(defaultRamMb.ToString())
+                ? defaultRamMb.ToString()
+                : "4096";
         NameInput = Username;
         IsSettingUp = !HasAccount;
 
@@ -1665,7 +1715,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var cached = _launcher.GetCachedReleaseVersions();
 
         if (cached.Count > 0)
-            ApplyVersions(cached);
+            ApplyVersions(cached.Select(version => (version, "release")).ToList());
 
         if (!NetworkInterface.GetIsNetworkAvailable())
         {
@@ -1675,7 +1725,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var versions = await _launcher.GetReleaseVersionsAsync();
+            var versions = await _launcher.GetVersionsAsync();
             await Dispatcher.UIThread.InvokeAsync(() => ApplyVersions(versions));
         }
         catch (Exception ex)
@@ -1691,19 +1741,49 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void ApplyVersions(IReadOnlyList<string> versions)
+    private void ApplyVersions(IReadOnlyList<(string Name, string Type)> versions)
     {
-        if (Versions.SequenceEqual(versions))
-            return;
-        Versions.Clear();
+        _versionCatalog = versions
+            .Where(version => !string.IsNullOrWhiteSpace(version.Name))
+            .DistinctBy(version => version.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var releases = _versionCatalog
+            .Where(version => string.Equals(version.Type, "release", StringComparison.OrdinalIgnoreCase))
+            .Select(version => version.Name)
+            .ToList();
+
         PackVersionFilters.Clear();
         PackVersionFilters.Add("Any version");
-
-        foreach (var version in versions)
-        {
-            Versions.Add(version);
+        foreach (var version in releases)
             PackVersionFilters.Add(version);
+
+        RefreshVersionChoices();
+    }
+
+    private void RefreshVersionChoices()
+    {
+        var choices = _versionCatalog
+            .Where(version => IncludePrereleaseVersions || string.Equals(version.Type, "release", StringComparison.OrdinalIgnoreCase))
+            .Select(version => version.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var selectedVersion in new[] { DefaultInstanceVersion, SelectedInstance?.Version })
+        {
+            if (!string.IsNullOrWhiteSpace(selectedVersion)
+                && !choices.Contains(selectedVersion, StringComparer.OrdinalIgnoreCase))
+            {
+                choices.Insert(0, selectedVersion);
+            }
         }
+
+        if (Versions.SequenceEqual(choices, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        Versions.Clear();
+        foreach (var version in choices)
+            Versions.Add(version);
     }
 
     private void ScanJavaRuntimes()
@@ -1756,6 +1836,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnSelectedInstanceChanged(Instance? value)
     {
+        RefreshVersionChoices();
+
         if (_attached is not null)
             _attached.PropertyChanged -= OnInstanceEdited;
         
@@ -2156,12 +2238,16 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void New()
     {
+        var defaultRam = int.TryParse(DefaultInstanceRamInput, out var ramMb) && RamOptions.Contains(DefaultInstanceRamInput)
+            ? ramMb
+            : 4096;
+
         var instance = new Instance
         {
-            Loader = SelectedInstance?.Loader ?? "Vanilla",
+            Loader = DefaultInstanceLoader,
             Name = NextName(),
-            Version = SelectedInstance?.Version ?? "1.21.4",
-            RamMb = SelectedInstance?.RamMb ?? 4096,
+            Version = DefaultInstanceVersion,
+            RamMb = defaultRam,
             JvmArgs = SelectedInstance?.JvmArgs,
         };
 
