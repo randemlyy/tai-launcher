@@ -41,6 +41,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private int _packFetched;
     private bool _packCategoriesLoaded;
     private bool _loadingPackCategories;
+    private bool _searchAgain;
+    private bool _packSearchAgain;
     private List<(string Name, string Type)> _versionCatalog = [];
 
     private Instance? _attached;
@@ -118,7 +120,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool IncludePrereleaseVersions { get; set; }
 
-    partial void OnIncludePrereleaseVersionsChanged(bool value) => RefreshVersionChoices();
+    partial void OnIncludePrereleaseVersionsChanged(bool value)
+    {
+        _settings.IncludePrereleaseVersions = value;
+        _settingsStore.Save(_settings);
+        RefreshVersionChoices();
+    }
     
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAccount))]
@@ -497,7 +504,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     partial void OnDefaultInstanceVersionChanged(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
+            var saved = string.IsNullOrWhiteSpace(_settings.DefaultInstanceVersion)
+                ? "1.21.4"
+                : _settings.DefaultInstanceVersion;
+            if (!string.IsNullOrWhiteSpace(saved))
+                DefaultInstanceVersion = saved;
             return;
+        }
 
         _settings.DefaultInstanceVersion = value;
         _settingsStore.Save(_settings);
@@ -894,11 +908,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _ = SearchPacks();
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SearchPacks()
     {
-        if (IsPackSearching || IsBusy)
+        if (IsBusy)
             return;
+
+        if (IsPackSearching)
+        {
+            _packSearchAgain = true;
+            return;
+        }
         
         IsPackSearching = true;
 
@@ -923,6 +943,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
             var page = await _modrinth.SearchAsync(query);
 
+            if (_packSearchAgain)
+                return;
+
             _lastPackQuery = query;
             _packFetched = page.Hits.Count;
             ApplyPackResults(page, append: false);
@@ -941,6 +964,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         finally
         {
             IsPackSearching = false;
+            if (_packSearchAgain)
+            {
+                _packSearchAgain = false;
+                _ = SearchPacks();
+            }
         }
     }
 
@@ -1095,7 +1123,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var version = SelectedPackVersionFilter == "Any version" ? null : SelectedPackVersionFilter;
             var versions = await _modrinth.GetVersionsAsync(hit.ProjectId, loader, version);
 
-            if (SelectedPack?.ProjectId != hit.ProjectId)
+            if (SelectedPack?.ProjectId != hit.ProjectId
+                || PackLoaderSlug(SelectedPackLoader) != loader
+                || (SelectedPackVersionFilter == "Any version" ? null : SelectedPackVersionFilter) != version)
                 return;
 
             var ordered = versions
@@ -1132,11 +1162,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     };
 
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task Search()
     {
-        if (SelectedInstance is not { } instance || IsSearching || IsBusy)
+        if (SelectedInstance is not { } instance || IsBusy)
             return;
+
+        if (IsSearching)
+        {
+            _searchAgain = true;
+            return;
+        }
 
         IsSearching = true;
 
@@ -1164,7 +1200,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
             var page = await _modrinth.SearchAsync(query);
 
-            if (SelectedInstance?.Id != instance.Id || SelectedType != type)
+            if (_searchAgain || SelectedInstance?.Id != instance.Id || SelectedType != type)
                 return;
 
             _lastQuery = query;
@@ -1186,6 +1222,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         finally
         {
             IsSearching = false;
+            if (_searchAgain)
+            {
+                _searchAgain = false;
+                _ = Search();
+            }
         }
     }
 
@@ -1627,6 +1668,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             && RamOptions.Contains(defaultRamMb.ToString())
                 ? defaultRamMb.ToString()
                 : "4096";
+        InstanceSort = InstanceSortOptions.Contains(_settings.InstanceSort, StringComparer.OrdinalIgnoreCase)
+            ? _settings.InstanceSort!
+            : "Name";
+        IncludePrereleaseVersions = _settings.IncludePrereleaseVersions;
         NameInput = Username;
         IsSettingUp = !HasAccount;
 
@@ -1666,7 +1711,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         }
 
         RefreshRail();
-        SelectedInstance = RailInstances.FirstOrDefault() ?? Instances.FirstOrDefault();
+        SelectedInstance = Instances.FirstOrDefault(instance => instance.Id == _settings.SelectedInstanceId)
+            ?? RailInstances.FirstOrDefault()
+            ?? Instances.FirstOrDefault();
 
         _launcher.LogReceived += line =>
             Dispatcher.UIThread.Post(() => AppendLog(line));
@@ -1797,12 +1844,31 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             }
         }
 
-        if (Versions.SequenceEqual(choices, StringComparer.OrdinalIgnoreCase))
-            return;
+        for (var i = Versions.Count - 1; i >= 0; i--)
+        {
+            if (!choices.Contains(Versions[i], StringComparer.OrdinalIgnoreCase))
+                Versions.RemoveAt(i);
+        }
 
-        Versions.Clear();
-        foreach (var version in choices)
-            Versions.Add(version);
+        for (var i = 0; i < choices.Count; i++)
+        {
+            if (i < Versions.Count && string.Equals(Versions[i], choices[i], StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var existing = -1;
+            for (var j = 0; j < Versions.Count; j++)
+            {
+                if (string.Equals(Versions[j], choices[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    existing = j;
+                    break;
+                }
+            }
+            if (existing >= 0)
+                Versions.Move(existing, i);
+            else
+                Versions.Insert(i, choices[i]);
+        }
     }
 
     private void ScanJavaRuntimes()
@@ -1840,8 +1906,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (SelectedInstance is null)
             return;
 
-        if (int.TryParse(value, out var ram))
-            SelectedInstance.RamMb = Math.Clamp(ram, 512, 32768);
+        if (int.TryParse(value, out var ram) && ram is >= 512 and <= 32768)
+            SelectedInstance.RamMb = ram;
     }
 
     public void RestoreRamInput()
@@ -1855,8 +1921,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnSelectedInstanceChanged(Instance? value)
     {
-        RefreshVersionChoices();
-
         TrackSelectedInstanceSettings();
         OnPropertyChanged(nameof(HasRestorePoint));
         OnPropertyChanged(nameof(RestorePointSummary));
@@ -1868,6 +1932,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         if (_attached is not null)
             _attached.PropertyChanged += OnInstanceEdited;
+
+        if (value is not null)
+        {
+            _settings.SelectedInstanceId = value.Id;
+            _settingsStore.Save(_settings);
+        }
+
+        RefreshVersionChoices();
 
         RamInput = value?.RamMb.ToString() ?? "";
         
@@ -1990,19 +2062,24 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnSelectedCategoryChanged(CategoryOption? value)
     {
-        if (IsBrowse && !IsSearching)
+        if (IsBrowse)
             _ = Search();
     }
 
     partial void OnSelectedSortChanged(SortOption? value)
     {
-        if (IsBrowse && !IsSearching)
+        if (IsBrowse)
             _ = Search();
     }
 
     partial void OnInstanceSearchChanged(string value) => RefreshRail();
 
-    partial void OnInstanceSortChanged(string value) => RefreshRail();
+    partial void OnInstanceSortChanged(string value)
+    {
+        _settings.InstanceSort = value;
+        _settingsStore.Save(_settings);
+        RefreshRail();
+    }
 
     private void RefreshRail()
     {
@@ -2036,6 +2113,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (sender is not Instance instance)
             return;
 
+        if (e.PropertyName == nameof(Instance.Version) && string.IsNullOrWhiteSpace(instance.Version))
+        {
+            instance.Version = _trackedInstanceId == instance.Id && !string.IsNullOrWhiteSpace(_trackedVersion) ? _trackedVersion : "1.21.4";
+            return;
+        }
         var isVersionOrLoaderChange = e.PropertyName is nameof(Instance.Version) or nameof(Instance.Loader);
         if (isVersionOrLoaderChange
             && !_restorePointCapturedForEdit

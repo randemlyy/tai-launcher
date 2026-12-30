@@ -40,7 +40,7 @@
                                    FontSize="12.5"
                                    FontWeight="SemiBold"
                                    VerticalAlignment="Center" />
-                        <TextBlock Text="1.0.0"
+                        <TextBlock Text="1.0.1"
                                    FontSize="10.5"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center"
@@ -100,7 +100,7 @@
                                     MinHeight="34">
                                 <Grid ColumnDefinitions="26,*,Auto" ColumnSpacing="7">
                                     <Border Width="24" Height="24"
-                                            CornerRadius="12"
+                                            CornerRadius="0"
                                             Background="{DynamicResource AccentSoftBrush}"
                                             VerticalAlignment="Center">
                                         <TextBlock Text="{Binding AccountInitial}"
@@ -143,7 +143,7 @@
                     <!-- Sidebar header: new/import, filter, sort -->
                     <StackPanel DockPanel.Dock="Top" Margin="8,8,8,4" Spacing="5">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="INSTANCES" Classes="eyebrow" VerticalAlignment="Center" />
+                            <TextBlock Text="Instances" Classes="eyebrow" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1">
                                 <Button Classes="compact ghost"
                                         Command="{Binding Vm.NewCommand}"
@@ -205,7 +205,7 @@
                                     <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
                                         <Border Width="28" Height="28"
                                                 Classes="tile"
-                                                CornerRadius="6">
+                                                CornerRadius="0">
                                             <Panel>
                                                 <TextBlock Text="{Binding Name, Converter={StaticResource FirstLetter}}"
                                                            Classes="initial"
@@ -266,7 +266,6 @@
                     </Button>
                     <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding PageTitle}" Classes="title" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding PageSubtitle}" Classes="subtitle" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Grid>
 
@@ -277,19 +276,11 @@
                               IsVisible="{Binding IsOverviewPage}">
                     <StackPanel Margin="26,22,26,20" Spacing="20" MaxWidth="840" HorizontalAlignment="Stretch">
 
-                        <Border Classes="card" Padding="26" IsVisible="{Binding !Vm.HasInstance}">
-                            <StackPanel Spacing="14" HorizontalAlignment="Center" MaxWidth="360">
-                                <Border Width="56" Height="56"
-                                        CornerRadius="16"
-                                        Background="{DynamicResource AccentSoftBrush}"
-                                        HorizontalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconPlus}"
-                                              Width="24" Height="24"
-                                              Foreground="{DynamicResource AccentBrush}" />
-                                </Border>
+                        <Border Classes="card" Padding="0,12" IsVisible="{Binding !Vm.HasInstance}">
+                            <StackPanel Spacing="10" HorizontalAlignment="Left" MaxWidth="360">
                                 <StackPanel Spacing="5">
                                     <TextBlock Text="No instance yet"
-                                               FontSize="17"
+                                               FontSize="16"
                                                FontWeight="SemiBold"
                                                HorizontalAlignment="Center" />
                                     <TextBlock Text="Create an instance or import a modpack to get started."
@@ -298,7 +289,9 @@
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                                     <Button Classes="accent" Content="New instance" Command="{Binding Vm.NewCommand}" />
-                                    <Button Content="Import modpack" Click="ImportInstanceOrPack_Click" />
+                                    <Button Content="Import"
+                                            Click="ImportInstanceOrPack_Click"
+                                            ToolTip.Tip="Import a modpack or Prism/MultiMC instance" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -306,7 +299,7 @@
                         <Border Classes="card" Padding="18" IsVisible="{Binding Vm.HasInstance}">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                             <Border Width="64" Height="64"
-                                    CornerRadius="12"
+                                    CornerRadius="0"
                                     Background="{DynamicResource BgElevatedBrush}"
                                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                                     BorderThickness="1"
@@ -488,20 +481,10 @@
                     </StackPanel>
 
                     <Grid Grid.Row="1" IsVisible="{Binding Vm.IsInstalledMode}">
-                        <Border Classes="card" Padding="26" IsVisible="{Binding !Vm.HasFiles}">
-                            <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
-                                <Border Width="44" Height="44"
-                                        CornerRadius="12"
-                                        Background="{DynamicResource BgElevatedBrush}"
-                                        HorizontalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconContent}"
-                                              Width="20" Height="20"
-                                              Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Border>
-                                <TextBlock Text="{Binding Vm.EmptyText}"
-                                           Classes="subtitle"
-                                           TextAlignment="Center" />
-                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <StackPanel Margin="10,18" Spacing="8" HorizontalAlignment="Left"
+                                    IsVisible="{Binding !Vm.HasFiles}">
+                                <TextBlock Text="{Binding Vm.EmptyText}" Classes="section" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Button Classes="accent"
                                             Content="Add files"
                                             Click="AddFiles_Click"
@@ -509,8 +492,7 @@
                                     <Button Content="Open folder"
                                             Command="{Binding Vm.OpenContentFolderCommand}" />
                                 </StackPanel>
-                            </StackPanel>
-                        </Border>
+                        </StackPanel>
 
                         <ListBox Classes="rows"
                                  ItemsSource="{Binding Vm.ContentFiles}"
@@ -558,10 +540,10 @@
                                                     ToolTip.Tip="Enable or disable"
                                                     VerticalAlignment="Center">
                                                 <Panel Width="34" Height="20">
-                                                    <Border CornerRadius="10"
+                                                    <Border CornerRadius="0"
                                                             Background="{DynamicResource SwitchOffBrush}"
                                                             IsVisible="{Binding !File.IsEnabled}" />
-                                                    <Border CornerRadius="10"
+                                                    <Border CornerRadius="0"
                                                             Background="{DynamicResource AccentBrush}"
                                                             IsVisible="{Binding File.IsEnabled}" />
                                                     <Ellipse Width="14" Height="14"
@@ -584,21 +566,8 @@
                     </Grid>
 
                     <Grid Grid.Row="1" IsVisible="{Binding Vm.IsBrowse}">
-                        <Border Classes="card" Padding="26" IsVisible="{Binding !Vm.HasResults}">
-                            <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="330">
-                                <Border Width="44" Height="44"
-                                        CornerRadius="12"
-                                        Background="{DynamicResource BgElevatedBrush}"
-                                        HorizontalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconSearch}"
-                                              Width="20" Height="20"
-                                              Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Border>
-                                <TextBlock Text="Nothing to show. Search above, or leave the box empty for popular picks."
-                                           Classes="subtitle"
-                                           TextAlignment="Center" />
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Margin="10,18" Text="No results" Classes="section"
+                                   IsVisible="{Binding !Vm.HasResults}" />
 
                         <ListBox Classes="rows"
                                  ItemsSource="{Binding Vm.SearchResults}"
@@ -712,24 +681,12 @@
                       Margin="20,2,20,16"
                       IsVisible="{Binding IsWorldsPage}">
                     <Grid Grid.Row="0">
-                        <Border Classes="card" Padding="26" IsVisible="{Binding !Vm.HasWorlds}">
-                            <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
-                                <Border Width="44" Height="44"
-                                        CornerRadius="12"
-                                        Background="{DynamicResource BgElevatedBrush}"
-                                        HorizontalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconWorlds}"
-                                              Width="20" Height="20"
-                                              Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Border>
-                                <TextBlock Text="No worlds yet. Launch this instance and create a world in Minecraft."
-                                           Classes="subtitle"
-                                           TextAlignment="Center" />
-                                <Button HorizontalAlignment="Center"
-                                        Content="Open saves folder"
-                                        Command="{Binding Vm.OpenWorldsFolderCommand}" />
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Margin="10,18" Spacing="8" HorizontalAlignment="Left"
+                                    IsVisible="{Binding !Vm.HasWorlds}">
+                            <TextBlock Text="No worlds in this instance." Classes="section" />
+                            <Button Classes="compact ghost" HorizontalAlignment="Left"
+                                    Content="Open saves folder" Command="{Binding Vm.OpenWorldsFolderCommand}" />
+                        </StackPanel>
 
                         <ListBox Classes="rows"
                                  ItemsSource="{Binding Vm.Worlds}"
@@ -852,21 +809,8 @@
                     </Border>
 
                     <Grid Grid.Row="1">
-                        <Border Classes="card" Padding="26" IsVisible="{Binding !Vm.HasServers}">
-                            <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
-                                <Border Width="44" Height="44"
-                                        CornerRadius="12"
-                                        Background="{DynamicResource BgElevatedBrush}"
-                                        HorizontalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconServers}"
-                                              Width="20" Height="20"
-                                              Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Border>
-                                <TextBlock Text="No servers yet. Add one to join it with a single click."
-                                           Classes="subtitle"
-                                           TextAlignment="Center" />
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Margin="10,18" Text="No saved servers." Classes="section"
+                                   IsVisible="{Binding !Vm.HasServers}" />
 
                         <ListBox Classes="rows"
                                  ItemsSource="{Binding Vm.Servers}"
@@ -965,21 +909,8 @@
                     </StackPanel>
 
                     <Grid Grid.Row="1">
-                        <Border Classes="card" Padding="26" IsVisible="{Binding !Vm.HasPackResults}">
-                            <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="330">
-                                <Border Width="44" Height="44"
-                                        CornerRadius="12"
-                                        Background="{DynamicResource BgElevatedBrush}"
-                                        HorizontalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconModpacks}"
-                                              Width="20" Height="20"
-                                              Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Border>
-                                <TextBlock Text="No modpacks matched. Try another version, loader, or category."
-                                           Classes="subtitle"
-                                           TextAlignment="Center" />
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Margin="10,18" Text="No matching modpacks." Classes="section"
+                                   IsVisible="{Binding !Vm.HasPackResults}" />
 
                         <ListBox Classes="rows"
                                  ItemsSource="{Binding Vm.PackResults}"
@@ -1099,7 +1030,7 @@
                              Classes="log"
                              Text="{Binding Vm.LogText, Mode=OneWay}"
                              IsReadOnly="True"
-                             CornerRadius="8"
+                             CornerRadius="0"
                              BorderBrush="{DynamicResource BorderSubtleBrush}"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              PlaceholderText="Nothing yet. Press Play to see launcher and game output." />
@@ -1113,7 +1044,7 @@
                     <StackPanel Margin="20,2,20,20" MaxWidth="720" HorizontalAlignment="Stretch" Spacing="12">
                         <Border Classes="card">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="IDENTITY" Classes="eyebrow" />
+                                <TextBlock Text="Identity" Classes="eyebrow" />
                                 <StackPanel Spacing="5">
                                     <TextBlock Text="Instance name" Classes="field" />
                                     <TextBox Text="{Binding Vm.SelectedInstance.Name, Mode=TwoWay}"
@@ -1121,7 +1052,7 @@
                                 </StackPanel>
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                     <Border Width="48" Height="48"
-                                            CornerRadius="10"
+                                            CornerRadius="0"
                                             Background="{DynamicResource BgElevatedBrush}"
                                             BorderBrush="{DynamicResource BorderSubtleBrush}"
                                             BorderThickness="1"
@@ -1181,7 +1112,7 @@
 
                         <Border Classes="card">
                             <StackPanel Spacing="6">
-                                <TextBlock Text="MEMORY" Classes="eyebrow" />
+                                <TextBlock Text="Memory" Classes="eyebrow" />
                                 <TextBlock Text="Memory (MB)" Classes="field" />
                                 <ComboBox IsEditable="True"
                                           ItemsSource="{Binding Vm.RamOptions}"
@@ -1211,7 +1142,7 @@
                                     <TextBlock Text="JVM arguments" Classes="field" />
                                     <TextBox Text="{Binding Vm.SelectedInstance.JvmArgs, Mode=TwoWay}"
                                              PlaceholderText="-XX:+UseG1GC"
-                                             FontFamily="Consolas"
+                                             FontFamily="Inter"
                                              FontSize="12" />
                                     <TextBlock Text="Optional flags passed to Java. An -Xmx flag here overrides Memory."
                                                Classes="hint" />
@@ -1220,7 +1151,7 @@
                                     <TextBlock Text="Game arguments" Classes="field" />
                                     <TextBox Text="{Binding Vm.SelectedInstance.GameArgs, Mode=TwoWay}"
                                              PlaceholderText="--fullscreen"
-                                             FontFamily="Consolas"
+                                             FontFamily="Inter"
                                              FontSize="12" />
                                     <TextBlock Text="Optional flags passed to the game." Classes="hint" />
                                 </StackPanel>
@@ -1231,7 +1162,7 @@
                                              AcceptsReturn="True"
                                              TextWrapping="Wrap"
                                              MinHeight="56"
-                                             FontFamily="Consolas"
+                                             FontFamily="Inter"
                                              FontSize="12" />
                                     <TextBlock Text="One KEY=value per line." Classes="hint" />
                                 </StackPanel>
@@ -1272,7 +1203,7 @@
                     <StackPanel Margin="20,2,20,20" MaxWidth="720" HorizontalAlignment="Stretch" Spacing="12">
                         <Border Classes="card">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="NEW INSTANCE DEFAULTS" Classes="eyebrow" />
+                                <TextBlock Text="New instance defaults" Classes="eyebrow" />
                                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
                                     <StackPanel Spacing="5">
                                         <TextBlock Text="Minecraft version" Classes="field" />
@@ -1300,12 +1231,12 @@
 
                         <Border Classes="card">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="LAUNCH DEFAULTS" Classes="eyebrow" />
+                                <TextBlock Text="Launch defaults" Classes="eyebrow" />
                                 <StackPanel Spacing="5">
                                     <TextBlock Text="Default JVM arguments" Classes="field" />
                                     <TextBox Text="{Binding Vm.DefaultJvmArgs, Mode=TwoWay}"
                                              PlaceholderText="-XX:+UseG1GC"
-                                             FontFamily="Consolas"
+                                             FontFamily="Inter"
                                              FontSize="12" />
                                     <TextBlock Text="Used when an instance leaves JVM arguments blank." Classes="hint" />
                                 </StackPanel>
@@ -1313,7 +1244,7 @@
                                     <TextBlock Text="Default game arguments" Classes="field" />
                                     <TextBox Text="{Binding Vm.DefaultGameArgs, Mode=TwoWay}"
                                              PlaceholderText="--fullscreen"
-                                             FontFamily="Consolas"
+                                             FontFamily="Inter"
                                              FontSize="12" />
                                     <TextBlock Text="Used when an instance leaves game arguments blank." Classes="hint" />
                                 </StackPanel>
@@ -1324,7 +1255,7 @@
                                              AcceptsReturn="True"
                                              TextWrapping="Wrap"
                                              MinHeight="64"
-                                             FontFamily="Consolas"
+                                             FontFamily="Inter"
                                              FontSize="12" />
                                     <TextBlock Text="One KEY=value per line. Used when an instance leaves environment variables blank."
                                                Classes="hint" />
@@ -1400,7 +1331,7 @@
                                             <DataTemplate x:DataType="x:String">
                                                 <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="8">
                                                     <Border Width="26" Height="26"
-                                                            CornerRadius="13"
+                                                            CornerRadius="0"
                                                             Background="{DynamicResource BgElevatedBrush}"
                                                             VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Converter={StaticResource FirstLetter}}"
@@ -1471,7 +1402,7 @@
                              Maximum="100"
                              Width="140"
                              Height="4"
-                             CornerRadius="2"
+                             CornerRadius="0"
                              VerticalAlignment="Center"
                              IsVisible="{Binding Vm.IsBusy}" />
                 <Button Grid.Column="2"

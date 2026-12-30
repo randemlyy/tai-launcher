@@ -322,14 +322,15 @@
         <Style Selector="Window">
             <Setter Property="Background" Value="{DynamicResource BgCanvasBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="FontFamily" Value="Inter" />
             <Setter Property="FontSize" Value="13" />
         </Style>
 
         <Style Selector="TextBlock.eyebrow">
-            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-            <Setter Property="LetterSpacing" Value="1.1" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="LetterSpacing" Value="0" />
         </Style>
         <Style Selector="TextBlock.title">
             <Setter Property="FontSize" Value="20" />
@@ -364,9 +365,6 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         </Style>
-        <Style Selector="TextBlock.mono">
-            <Setter Property="FontFamily" Value="Consolas" />
-        </Style>
         <Style Selector="TextBlock.initial">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -380,44 +378,42 @@
         </Style>
 
         <Style Selector="Border.card">
-            <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="Padding" Value="16" />
         </Style>
         <Style Selector="Border.cardtight">
-            <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="12" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="0,0,0,12" />
         </Style>
         <Style Selector="Border.well">
-            <Setter Property="Background" Value="{DynamicResource BgRailBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="Padding" Value="2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="0" />
         </Style>
         <Style Selector="Border.tile">
             <Setter Property="Background" Value="{DynamicResource BgElevatedBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="ClipToBounds" Value="True" />
         </Style>
         <Style Selector="Border.badge">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="0" />
         </Style>
         <Style Selector="Border.chip">
-            <Setter Property="Background" Value="{DynamicResource BgElevatedBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="0" />
         </Style>
         <Style Selector="Border.divider">
             <Setter Property="Height" Value="1" />
@@ -425,7 +421,7 @@
         </Style>
 
         <Style Selector="Button">
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="Padding" Value="12,5" />
             <Setter Property="FontSize" Value="12.5" />
@@ -493,7 +489,7 @@
         </Style>
         <Style Selector="Button.nav /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="0" />
         </Style>
         <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
@@ -524,7 +520,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="8,4" />
             <Setter Property="MinHeight" Value="26" />
-            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="FontSize" Value="11.5" />
             <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -532,7 +528,7 @@
         <Style Selector="Button.seg /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="CornerRadius" Value="0" />
         </Style>
         <Style Selector="Button.seg:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
@@ -558,29 +554,10 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
         </Style>
 
-        <Style Selector="Button.quick">
-            <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="9" />
-            <Setter Property="Padding" Value="10,10" />
-            <Setter Property="MinHeight" Value="68" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-        </Style>
-        <Style Selector="Button.quick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource BgElevatedBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
-        </Style>
-        <Style Selector="Button.quick:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource BgSelectedBrush}" />
-        </Style>
-
         <Style Selector="Button.overviewLink">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="MinHeight" Value="36" />
@@ -590,7 +567,7 @@
         </Style>
         <Style Selector="Button.overviewLink /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="0" />
         </Style>
         <Style Selector="Button.overviewLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
@@ -654,7 +631,7 @@
         </Style>
 
         <Style Selector="TextBox">
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Padding" Value="9,5" />
@@ -676,7 +653,7 @@
             <Setter Property="Padding" Value="9,4" />
         </Style>
         <Style Selector="TextBox.log">
-            <Setter Property="FontFamily" Value="Consolas" />
+            <Setter Property="FontFamily" Value="Inter" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="VerticalContentAlignment" Value="Top" />
@@ -686,7 +663,7 @@
         </Style>
 
         <Style Selector="ComboBox">
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Padding" Value="9,4" />
@@ -700,7 +677,7 @@
             <Setter Property="Padding" Value="8,3" />
         </Style>
         <Style Selector="AutoCompleteBox">
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Background" Value="{DynamicResource BgInputBrush}" />
@@ -710,11 +687,11 @@
 
         <Style Selector="Expander">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="14,4,14,14" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,8,0,12" />
         </Style>
 
         <Style Selector="ListBox">
@@ -725,25 +702,25 @@
         <Style Selector="ListBox.rows ListBoxItem">
             <Setter Property="MinHeight" Value="48" />
             <Setter Property="Padding" Value="10,6" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
         <Style Selector="ListBox.rail ListBoxItem">
             <Setter Property="MinHeight" Value="36" />
             <Setter Property="Padding" Value="6,3" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
         <Style Selector="ListBox.accounts ListBoxItem">
             <Setter Property="MinHeight" Value="42" />
             <Setter Property="Padding" Value="10,6" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
 
         <Style Selector="ProgressBar">
             <Setter Property="MinHeight" Value="4" />
-            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="CornerRadius" Value="0" />
         </Style>
     </Application.Styles>
 </Application>

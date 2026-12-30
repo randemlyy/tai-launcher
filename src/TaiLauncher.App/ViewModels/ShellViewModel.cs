@@ -45,7 +45,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowBack))]
     [NotifyPropertyChangedFor(nameof(CanGoBack))]
     [NotifyPropertyChangedFor(nameof(PageTitle))]
-    [NotifyPropertyChangedFor(nameof(PageSubtitle))]
     [NotifyPropertyChangedFor(nameof(ShowPageHeader))]
     public partial ShellPage Page { get; set; }
 
@@ -81,22 +80,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         ShellPage.Accounts => IsOnboarding ? "Welcome to Tai Launcher" : "Accounts",
         ShellPage.Settings => "Launcher settings",
         _ => "Tai Launcher",
-    };
-
-    public string PageSubtitle => Page switch
-    {
-        ShellPage.Overview => "Your instance at a glance.",
-        ShellPage.Content => "Mods, resource packs, and shaders for this instance.",
-        ShellPage.Worlds => "Back up, restore, and manage saved worlds.",
-        ShellPage.Servers => "Save servers and join them in one click.",
-        ShellPage.Modpacks => "Discover Modrinth modpacks, import a pack, or export this instance.",
-        ShellPage.Logs => "Launcher and game output, crash details, and log sharing.",
-        ShellPage.InstanceSettings => "Changes save automatically as you edit.",
-        ShellPage.Accounts => IsOnboarding
-            ? "Pick the offline player name you will use in game."
-            : "Manage offline player names and choose who is playing.",
-        ShellPage.Settings => "Defaults for new instances and launch arguments.",
-        _ => "",
     };
 
     public ShellViewModel(MainViewModel vm)
@@ -306,7 +289,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ShowBack));
             OnPropertyChanged(nameof(CanGoBack));
             OnPropertyChanged(nameof(PageTitle));
-            OnPropertyChanged(nameof(PageSubtitle));
 
             if (_syncing)
                 return;

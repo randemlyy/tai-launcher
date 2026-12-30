@@ -10,4 +10,7 @@ public sealed class LauncherSettings
     public string? DefaultInstanceVersion { get; set; }
     public string? DefaultInstanceLoader { get; set; }
     public int? DefaultInstanceRamMb { get; set; }
+    public string? SelectedInstanceId { get; set; }
+    public string? InstanceSort { get; set; }
+    public bool IncludePrereleaseVersions { get; set; }
 }
